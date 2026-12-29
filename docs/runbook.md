@@ -1,0 +1,258 @@
+# Runbook
+
+Operational notes for running, checking, backing up, and publishing Keel.
+
+**Status: Phase 0 skeleton.** Keel is not implemented yet. Commands, scripts,
+environment variables, and screens named here are planned behavior unless a
+section explicitly says otherwise. Do not treat a planned command as available
+until the implementation and its tests exist. When a command becomes real,
+update this runbook in the same pull request.
+
+## Safety rules that always apply
+
+- Real portfolio data stays local. Non-local deployments serve dummy demo data
+  only. See ADR 0001.
+- If deployment mode, data source, or provenance is missing or ambiguous, stop.
+  Keel fails closed.
+- Keel has no brokerage credentials and no trade-execution path. See ADR 0004.
+- Deterministic code owns numbers. If AI is unavailable, show computed content
+  and an "AI unavailable" reason; never invent text. See ADR 0005.
+- Never paste real positions, balances, exports, screenshots, database files, or
+  logs containing real values into issues, prompts, commits, or chat.
+
+## Modes
+
+### Local mode — planned
+
+Purpose: Paul's private use with the real portfolio on his own computer.
+
+Planned properties:
+
+- Deployment setting identifies the run as local.
+- Portfolio source is `real`, with provenance on every import and snapshot.
+- SQLite database, raw imports, snapshots, backups, and real-data evaluation
+  sets stay in gitignored local paths.
+- Ollama runs locally for real-data AI work.
+- Outbound reads, when implemented, are limited to approved public or
+  market-data sources and must not send position-level data.
+- The user interface shows data freshness and provenance. It does not show the
+  demo banner, because it is not the demo.
+
+### Demo mode — planned
+
+Purpose: a public, read-only demonstration using invented dummy data.
+
+Planned properties:
+
+- Deployment setting identifies the run as non-local/demo.
+- Portfolio source is `demo`, from the committed synthetic fixture or a bundled
+  read-only dummy database.
+- Every screen shows a persistent "Demo data" banner.
+- No real database connection, real import path, or real-data credential exists
+  in the demo deployment.
+- Hosted models, if used, receive dummy data only.
+- The demo refuses to start if provenance is not demo.
+
+### Unknown mode
+
+Unknown is not a third mode. If Keel cannot prove whether a run is local-real or
+non-local-demo, it must refuse to serve portfolio data and explain which setting
+is missing or contradictory.
+
+## Guardrails: fail-closed checklist
+
+Before the first real import, and before every demo publish, these planned
+checks must exist and pass:
+
+- [ ] Build gate: non-local deployment plus non-demo source fails the build,
+      including missing or ambiguous deployment environment.
+- [ ] Artifact scan: build output contains no real-data fingerprints, account
+      labels, export filenames, non-demo dataset identifiers, or secrets.
+- [ ] Runtime assertion: non-local plus non-demo provenance refuses to start
+      with an error naming both values.
+- [ ] Demo banner: the dummy demo starts, serves only the dummy fixture, and
+      shows "Demo data" on every screen.
+- [ ] Local unaffected: a local run can still use local real data after the
+      guardrails are enabled.
+- [ ] Repository hygiene: real imports, database files, backups, snapshots,
+      environment files, model files, and real-data eval sets are gitignored;
+      pre-commit checks reject real-data paths and fingerprints.
+- [ ] Provider refusal: hosted-model calls carrying real position data are
+      refused before any network request.
+
+If any check cannot run, treat that as a failed check. Do not publish around it.
+
+## Setup placeholders — not yet implemented
+
+The following are planned setup steps. They are placeholders for Phase 1 and
+Phase 2 implementation, not instructions that work today.
+
+### Planned local setup
+
+1. Install the documented Node and package-manager versions.
+2. Install dependencies from the lockfile.
+3. Copy the example environment file to a local gitignored environment file and
+   fill in only approved read-only keys.
+4. Create local data directories for the SQLite database, imports, snapshots,
+   and backups.
+5. Run database migrations against an empty local database.
+6. Seed or import the configuration profile.
+7. Start Ollama, confirm the configured models are installed, and run the model
+   smoke check.
+8. Start Keel locally and confirm provenance, freshness display, and AI status.
+9. Import a dummy CSV first. Import real data only after guardrail tests pass.
+
+Planned command names must be added here only when the scripts exist. Until
+then, write "planned" next to any command in issues or handoffs.
+
+### Planned demo setup
+
+1. Build with deployment mode set to non-local/demo.
+2. Confirm the data source is the committed dummy fixture.
+3. Run the build gate and artifact scan.
+4. Start the built demo in a clean environment with no local data directory.
+5. Confirm the "Demo data" banner and dummy provenance on every screen.
+6. Confirm no real database connection string or import path is present.
+
+## Ollama and LM Studio
+
+Ollama is Keel's runtime. Keel calls it through a local API; model names,
+temperature, context size, and prompt versions come from configuration. Eval
+scripts call the same API with the same settings so model comparisons are
+reproducible.
+
+Planned model roles:
+
+- **Fast model:** classification and drift explanation.
+- **Primary model:** filing extraction, scenario translation, action-card
+  drafting, and counterarguments.
+- **Embedding model:** filing-passage retrieval.
+
+Specific models are chosen by evaluations and recorded in configuration. Do not
+hard-code a model name in feature code. Download candidates sequentially, run
+the same eval set, keep the winner, and delete losers to control disk use.
+
+LM Studio is optional and outside Keel. It may help Paul audition models in a
+graphical interface, but Keel must not depend on it. Models downloaded for LM
+Studio do not automatically serve Ollama; expect duplicate disk use if both are
+installed.
+
+### AI unavailable troubleshooting — planned behavior
+
+When AI panels show "AI unavailable," check in this order:
+
+1. Is Ollama running?
+2. Is the configured model downloaded under exactly that name?
+3. Is the model still loading, or did it run out of memory?
+4. Is the configured context size too large for available memory?
+5. Is the computer asleep, or did the local service stop?
+6. Did configuration change the model name without an eval run?
+
+Expected Keel behavior: dashboard numbers, scores, violations, and flags remain
+visible; AI text is withheld; the reason and a fix hint are shown. If Keel ever
+fills the gap with invented prose, treat that as a defect.
+
+## Configuration preview, apply, and rollback — planned
+
+Configuration changes follow this order:
+
+1. Edit a draft profile or setting.
+2. Validate types, ranges, units, and cross-field rules.
+3. Preview the effect. Preview is a what-if calculation; it saves nothing and
+   trades nothing.
+4. Apply only after Paul confirms. Applying changes the yardstick, not the
+   holdings.
+5. Record an audit entry with parameter, old value, new value, actor, and time.
+6. Roll back by reactivating a prior profile version after preview. Rollback
+   never rewrites history and never places a trade.
+
+Invalid configuration must be rejected with field-level errors and nothing
+partially applied. Safety invariants are not settings: no trade execution, no
+real data in non-local deployments, no hosted-model access to real positions,
+and no evidence-free AI claims.
+
+Example, with dummy numbers only: if a dummy speculative bucket is 9.4 percent
+and Paul previews lowering its cap to 8 percent, the preview shows a breach.
+Applying the cap makes the breach official policy. It does not sell anything. A
+later import after a separate brokerage trade would show whether the bucket
+came back under the cap.
+
+## Backup and restore — planned
+
+Planned backup set:
+
+- timestamped copy of the SQLite database file;
+- raw import files and their hashes;
+- exported configuration profile;
+- prompt versions and model configuration needed to reproduce AI output; and
+- this runbook's version or commit identifier.
+
+Backups stay local and gitignored. Do not put real backups in the repository,
+demo deployment, issue attachments, or chat.
+
+Planned restore drill:
+
+1. Stop Keel.
+2. Copy the current database aside; do not overwrite the only copy.
+3. Restore the chosen timestamped database into a scratch local path.
+4. Start Keel against the scratch copy.
+5. Confirm migrations, provenance, latest snapshot, configuration profile, and
+   audit history.
+6. Only then replace the live local database, keeping the pre-restore copy until
+   Paul confirms the result.
+
+A backup that has never been restored is a hope, not a backup. Run the drill
+before relying on the process.
+
+## Demo publish checklist — planned
+
+Publish the dummy demo as soon as practicable after the Phase 1 slice and
+guardrails pass. "As soon as practicable" never means skipping a check.
+
+- [ ] Phase 1 acceptance tests pass.
+- [ ] Guardrail checklist above passes in CI and in a clean local build.
+- [ ] Dummy fixture reviewed by a human for invented values only.
+- [ ] No real names, tickers from real holdings, balances, weights, account
+      labels, export filenames, or screenshots in code, fixtures, docs, or
+      build output.
+- [ ] Deployment environment is explicitly non-local/demo.
+- [ ] Data source is explicitly `demo` with dataset identifier and version.
+- [ ] "Demo data" banner verified on every screen.
+- [ ] Hosted model, if any, receives dummy data only and refuses real-position
+      payloads.
+- [ ] Rollback plan for the demo deployment is known before publishing.
+- [ ] After publishing, open the public demo and verify dummy provenance and
+      banner from a clean browser session.
+
+## Incident: real data suspected in an artifact or deployment
+
+If real portfolio data is suspected in a build artifact, commit, screenshot,
+log, fixture, prompt, or public deployment:
+
+1. **Stop.** Do not publish, merge, deploy, or share the artifact further.
+2. **Contain.** Take the deployment offline or restrict access if it is already
+   public. Preserve enough metadata to understand scope, but do not copy the
+   suspected real values into new places.
+3. **Do not "fix forward" quietly.** Deleting a file from the latest commit does
+   not remove it from history, caches, artifacts, or other clones.
+4. **Remove and rotate.** Remove the artifact or deployment, purge build caches
+   where the platform supports it, and rotate any exposed keys or secrets. If a
+   credential was exposed, assume it is compromised.
+5. **Seek review.** Ask Paul to review scope and next steps before republishing.
+   Record what happened in an incident note with dates, systems involved, and
+   corrective actions — without including the real values.
+6. **Add a regression test.** The guardrail, scan, ignore rule, or review step
+   that should have caught it must be strengthened before the next publish.
+
+When in doubt, treat suspected real data as real data until Paul reviews it.
+
+## Routine checks — planned
+
+- Before import: confirm the file is the intended export, preview the diff, and
+  check provenance and as-of date.
+- Before action cards: confirm every input is inside its freshness budget.
+- Before model or prompt changes: run evaluations and record model, prompt
+  version, dataset version, and result.
+- Before merging: run tests, type checks, guardrail checks, and documentation
+  updates in the same pull request.
+- Periodically: restore a backup into a scratch path and verify it.

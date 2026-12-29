@@ -1,2 +1,178 @@
-# User-specific files
-*.env
+# Keel .gitignore
+# Privacy rule: real portfolio data, local databases, imports, backups,
+# snapshots, environment files, model files, and real-data evaluation sets
+# must never be committed. Dummy fixtures, seed configuration, and docs are
+# allowed and explicitly un-ignored at the bottom.
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+secrets/
+.secret*
+
+# Node / TypeScript / Next.js
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.next/
+out/
+dist/
+build/
+coverage/
+.nyc_output/
+.turbo/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.egg-info/
+.eggs/
+build/
+dist/
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# Local data: database, imports, snapshots, backups, caches
+data/*
+!data/.gitkeep
+imports/
+raw-imports/
+exports/
+snapshots/
+backups/
+cache/
+.cache/
+tmp/
+temp/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+keel.db*
+*.bak
+*.backup
+*.dump
+
+# Portfolio imports/exports and real-data artifacts
+*.csv
+!fixtures/*.csv
+!fixtures/**/*.csv
+portfolio*.json
+positions*.json
+holdings*.json
+accounts*.json
+eval-real/
+evals/real/
+evals/local/
+golden-real/
+*.local.json
+*.local.yaml
+*.local.yml
+
+# Logs and runtime output
+logs/
+*.log
+*.pid
+*.seed
+*.pid.lock
+audit-local/
+ai-audit-local/
+
+# Local model files and model stores
+models/
+model-store/
+.ollama/
+.lmstudio/
+.jan/
+.cache/huggingface/
+*.gguf
+*.safetensors
+*.bin
+*.onnx
+*.pt
+*.pth
+*.ckpt
+
+# Demo/build artifacts that must be regenerated, not committed
+demo-build/
+demo-artifacts/
+artifact-scan-output/
+guardrail-output/
+playwright-report/
+test-results/
+blob-report/
+screenshots-local/
+
+# Archives and large generated files
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# Explicitly allowed: dummy fixture, seed config, docs, instructions
+!fixtures/
+!fixtures/demo-portfolio.json
+!fixtures/**/*.json
+!fixtures/**/*.md
+!keel.config.yaml
+!keel.config.example.yaml
+!docs/
+!docs/**/*.md
+!docs/**/*.yaml
+!docs/**/*.yml
+!README.md
+!AGENTS.md
+!.github/muse-instructions.md
+!.env.example

@@ -1,0 +1,255 @@
+# Keel configuration seed — Balanced profile v1.
+#
+# This file is the human-readable seed and export format for Keel's
+# parameter registry (docs/parameters.md). Versioned profiles in the local
+# SQLite database are the live source of truth. Precedence:
+# active profile > this seed > registry defaults.
+#
+# Units: pct values are percentage points (38 means 38%, never 0.38).
+# In comments, "allowed values" means the registry validation range for
+# that parameter itself. It is not the policy band: for a bucket, the band
+# is minPct-maxPct, and targetPct must lie inside that band.
+# usd values are dollars here and integer cents in storage.
+# Durations carry their unit in the key name (Days).
+#
+# This file contains no positions, balances, account labels, or API keys,
+# and it never may. Defaults are starting proposals, not financial advice,
+# except where a December 28, 2026 decision settled one (marked A1-A5).
+#
+# Safety invariants are NOT parameters and cannot be set here: no trade
+# execution, no real positions to hosted models, no evidence-free AI
+# claims, and non-local deployments serve demo data only (fail-closed).
+
+profile:
+  name: "Balanced (adopted, A1)"
+  version: 1
+
+# Portfolio policy — adopted Balanced preset, profile v1 (decision A1).
+# Bucket targets must sum to 100 (38 + 27 + 7 + 28); cash is a sub-bucket
+# of diversifiers and is excluded from that sum.
+policy:
+  fitsPreference:        # quality companies at a reasonable price
+    targetPct: 38        # allowed values 0-100; also minPct <= targetPct <= maxPct
+    minPct: 30
+    maxPct: 45
+  qualityExpensive:      # durable earnings at a rich price
+    targetPct: 27
+    minPct: 20
+    maxPct: 35
+  speculativeTail:       # held for possible large future payoffs; cap only
+    targetPct: 7         # allowed values 0-100; also targetPct <= maxPct
+    maxPct: 10
+  diversifiers:          # ballast, including cash and gold-like assets
+    targetPct: 28
+    minPct: 20
+    maxPct: 35
+  cash:                  # money-market cushion, inside diversifiers
+    targetPct: 10        # allowed values 0-100; also minPct <= targetPct <= maxPct
+    minPct: 5            # below: "thin cushion"
+    maxPct: 15           # above: cash drag
+  singleNameCapPct: 5    # range 3-20; cash/gold/ETF/mutual fund exempt
+  themeCapPct:
+    ai_datacenter: 55    # range 20-90
+  minMeaningfulPositionPct: 0.5   # range 0-2; below: "too small to matter"
+  unclassifiedTolerancePct: 0     # range 0-2
+  unclassifiedGraceDays: 7        # range 0-30
+
+# Conformity scoring. Only distance outside a band or beyond a cap is
+# penalized: penalty = weight * min(1, distance_pp / tolerance_pp).
+conformity:
+  ruleWeight:            # ratio, range 0-5 each; bands 1, caps 2
+    fitsPreferenceBand: 1
+    qualityExpensiveBand: 1
+    diversifiersBand: 1
+    cashBand: 1
+    speculativeTailCap: 2
+    singleNameCap: 2
+    themeCap: 2
+    unclassifiedMax: 1
+    accountConcentration: 1  # evaluated only when an account rule is configured
+  tolerancePp:           # distance at which a penalty saturates, 0.5-10
+    bands: 5
+    caps: 3
+  severityPp:            # violation labels and ranking, 0.1-10, ordered
+    warn: 1
+    critical: 3
+  deductionCurve: linear # linear | quadratic | step
+  driftLookbackDays: 30  # range 7-365
+
+# Classification. Confidence is strength of evidence, never a probability
+# that a stock rises.
+classification:
+  autoAcceptConfidence: 0.65      # range 0.50-0.95; below: review queue
+  overridePersistence: until_changed  # until_changed | expires
+  overrideExpiryDays: 365         # range 30-1095; used only if expires
+  deterministicRulesFirst: true   # clear cases classified in code first
+
+# Earnings-durability scorecard (Phase 2). Five test weights sum to 100.
+scorecard:
+  testWeight:            # pct, range 0-50 each, sum must equal 100
+    debt: 20
+    cash: 20
+    roic: 20
+    stability: 20
+    valuation: 20
+  maxNetDebtToEbitda: 3.0       # ratio, range 0.5-6.0
+  minInterestCoverage: 4.0      # ratio, range 1-10
+  minFcfMarginPct: 5            # pct, range -10 to 30
+  minFcfConversion: 0.7         # ratio (FCF / net income), range 0-1.5
+  minRoicPct: 10                # pct, range 0-30
+  maxEarningsVariability: 0.35  # ratio, range 0.05-1.0
+  maxPe: 35                     # ratio, range 10-80
+  maxPeHistoryPercentile: 70    # pct, range 10-95
+  trafficLight:                 # score 0-100, green >= amber
+    greenMinScore: 70
+    amberMinScore: 45
+
+# Stress tests (Phase 3). Shocks are assumed percentage changes, editable
+# before anything computes. These are scenario assumptions, not forecasts.
+stress:
+  presetShockPct:        # pct, range -90 to 100, per scenario/theme
+    ai_capex_slowdown:
+      ai_datacenter: -25
+    rates_up_100bp:
+      qualityExpensive: -10
+      diversifiers: 2
+    oil_down_30pct:
+      energy: -30
+    china_tariffs:
+      china_exposed: -15
+    multiple_compression:
+      qualityExpensive: -20
+      fitsPreference: -10
+  betaWindowTradingDays: 252    # range 60-756
+  betaShrinkageToOne: 0.5       # ratio, range 0-1
+  reverseTargetLossPct: 15      # pct, range 1-50
+
+# Action queue (Phase 4). Decision cards, not orders; Keel never trades.
+# Starting mode is sized_with_funding (A2 revised Dec 29, 2026): cards
+# flag the issue, include a suggested dollar amount, and name the funding
+# source, computed or selected in code.
+actionQueue:
+  assertivenessMode: sized_with_funding  # flags_only | sized | sized_with_funding
+  minTradeUsd: 1000              # range 0-50000
+  minTradePct: 0.25              # range 0-5
+  maxTurnoverPctPerMonth: 5      # range 0.5-25; anti-churn budget
+  maxCardsPerWeek: 3             # range 1-20; attention budget
+  confidenceFloor: 0.60          # range 0.30-0.95; below: no card
+  rejectionCooldownDays: 30      # range 0-180
+  counterargumentRequired: true  # strongest case against each card
+  accountPreference:             # account-location preference per class
+    speculative: roth
+  fundingSourcePreference:       # proposal; deterministic selection order
+    - cash_above_floor
+    - overweight_bucket
+    - weakest_scorecard
+  sizeRoundingUsd: 100           # range 1-5000
+  staleDataBlockDays:            # staleness past which cards are blocked
+    prices: 1                    # range 0-30
+    positions: 7                 # range 0-30
+
+# Watchlist (Phase 5). Bucket-specific lanes (A3 revised Dec 29, 2026).
+# Lane starting values are proposals for Paul's review.
+watchlist:
+  universe:                      # named universes; custom list allowed
+    - sp500
+    - nasdaq100
+  minMarketCapUsd: 2000000000    # range 100000000-100000000000
+  lanes:                         # one lane per intended bucket
+    fitsPreference:              # quality at a price anywhere
+      enabled: true
+      maxAdditionsPerWeek: 2     # proposal; range 0-20
+    qualityExpensive:            # quality now, watch for entry price
+      enabled: true
+      maxAdditionsPerWeek: 1     # proposal; range 0-20
+      requireEntryTrigger: true
+    diversifiers:                # ballast / portfolio-gap fit
+      enabled: true
+      maxAdditionsPerWeek: 1     # proposal; range 0-20
+      maxBeta: 0.8               # proposal; range 0-2
+      maxCorrelationWithPortfolio: 0.6  # proposal; range -1 to 1
+    speculativeTail:             # optionality, tightly constrained
+      enabled: true
+      maxAdditionsPerWeek: 1     # proposal; range 0-20
+      requireTailHeadroom: true
+      requireDatedMilestone: true
+    cash:                        # money-market / T-bill substitutes
+      enabled: false             # proposal: outside equity universe
+      maxAdditionsPerWeek: 0     # proposal; range 0-20
+  requireBucketHeadroom: true
+  qualityGates:                  # reuse scorecard thresholds by default
+    requireGaapProfit: true
+    requirePositiveFcf: true
+    useScorecardLeverageGate: true
+    useScorecardRoicGate: true
+  valuationCeiling:              # per scorecard by default
+    useScorecardMaxPe: true
+    useScorecardMaxPeHistoryPercentile: true
+  themeCapPct:                   # range 5-90; no additions breaching caps
+    ai_datacenter: 55
+  sectorCapPct: {}               # range 5-90 each; none set initially
+  maxAdditionsPerWeek: 3         # total across lanes; range 1-20
+  removalTriggers:               # quality | valuation | expiry
+    - quality
+    - valuation
+    - expiry
+  candidateExpiryDays: 90        # range 7-365; then must re-qualify
+  entryTriggerTypes:             # subset of price | earnings | guidance
+    - price
+    - earnings
+    - guidance
+  entryTriggerDiscountPct: 15    # range 0-50
+  maxOverlapWithHoldingsPct: 50  # range 0-100
+  reviewCadenceDays: 7           # range 1-90
+
+# AI and models. Specific models are chosen by evaluation tests on the
+# local machine and then set here (decision A4); placeholders below name
+# the intended size class only. Ollama is the runtime; LM Studio is an
+# optional learning sandbox with no Keel dependency.
+ai:
+  model:                 # installed Ollama model names, per AI point
+    primary: "TBD-by-evals-primary-27b-31b-class"
+    fast: "TBD-by-evals-fast-9b-12b-class"
+    embedder: "TBD-by-evals-embedder"
+  temperature:           # ratio, range 0-1; low = less random
+    classification: 0.2
+    explanation: 0.3
+    extraction: 0.2
+    scenario: 0.3
+    counterargument: 0.5
+  contextTokens:         # count, range 4096-131072
+    default: 32768
+    longFiling: 65536
+  promptVersion: latest  # versioned prompt files; change requires evals
+  citationRequired: true # evidence mechanics; unsupported claims are
+                         # dropped by validators regardless (invariant)
+  confidenceFloor:       # ratio, range 0-0.95, per AI point
+    classification: 0.65
+    explanation: 0.60
+    extraction: 0.70
+    scenario: 0.60
+    counterargument: 0.60
+
+# Data sources, freshness, and backups. A freshness budget is a dataset's
+# maximum allowed age; past it, labels show and action cards block.
+data:
+  refreshCadenceDays:    # range 0-30, per source
+    prices: 1
+    positions: 7
+    fundamentals: 7
+    earnings: 7
+  stalenessLimitDays:    # range 0-30, per source
+    prices: 1
+    positions: 7
+    earnings: 7
+    # fundamentals: latest filing (no fixed day limit)
+  priceSource: tiingo    # tiingo | stooq | manual
+  # Which dataset is served. "real" is allowed only on the local machine;
+  # any non-local deployment must use "demo". The invalid combination is
+  # a validation error, and missing/ambiguous deployment fails closed.
+  portfolioSource: real  # real (local only) | demo (required non-local)
+  backup:                # local only, gitignored, never in the demo
+    enabled: true
+    cadence: daily       # daily | weekly
+    keepCount: 14        # range 1-90
+    path: "data/backups/"

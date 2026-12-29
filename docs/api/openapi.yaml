@@ -1,0 +1,1602 @@
+openapi: 3.1.0
+info:
+  title: Keel API
+  version: 1.0.0
+  summary: Local-first portfolio policy and earnings-analysis API.
+  x-keel-contract-status: frozen
+  x-keel-frozen-on: '2026-12-29'
+  x-keel-frozen-scope: Phase 1 endpoints and the ErrorResponse shape
+  description: |
+    Frozen Phase 1 contract, agreed by Paul on December 29, 2026. The freeze
+    covers the Phase 1 endpoints and the `ErrorResponse` shape. Changing either
+    requires a deliberate contract revision, not a quiet implementation change.
+    Later endpoints are included
+    only as clearly marked planning stubs (`x-phase: 2` through `x-phase: 5`, or
+    `x-phase: evals`); they are not Phase 1 implementation commitments.
+
+    Conventions:
+    - Base path is `/api/v1`; request and response bodies are JSON except CSV upload.
+    - Field names use camelCase. Timestamps use ISO 8601 UTC (`2027-01-15T21:00:00Z`);
+      dates use `YYYY-MM-DD`.
+    - Money is integer cents in fields ending `UsdCents`, with an optional display
+      string in a sibling field ending `Display`. Example: `1250000` cents displays
+      as `$12,500.00`. Never send floating-point dollars.
+    - Percentages are percentage points, not fractions: `12.5` means 12.5%.
+      Fields ending `Pp` are differences between percentages. Example: moving from
+      10% to 12.5% is `+2.5` percentage points, not a 2.5% relative increase.
+    - Every computed or AI-assisted response carries provenance: dataset source
+      (`real` or `demo`), dataset ID/version, `asOf`, and, where applicable,
+      profile/policy version, model, prompt version, and audit ID.
+    - A non-local deployment may serve only `demo` provenance. This is a safety
+      invariant, not a setting.
+    - Lists use cursor pagination: `?cursor=<opaque>&limit=50`. Responses return
+      `nextCursor: null` when there is no next page.
+    - Snapshot-creating POSTs accept `Idempotency-Key`. Repeating the same key with
+      the same request returns the original result instead of creating a duplicate.
+    - Errors always use the `ErrorResponse` shape. `code` is stable and
+      machine-readable; `message` is plain English for the user.
+    - All examples in this file use fictional tickers and dummy data only.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development server. Real data is local-only.
+tags:
+  - name: Imports
+    description: CSV preview and commit (Phase 1).
+  - name: Positions
+    description: Stored positions and weights (Phase 1).
+  - name: Configuration
+    description: Versioned parameter profiles (Phase 1).
+  - name: Policies
+    description: Portfolio-policy view of the active profile (Phase 1).
+  - name: Conformity
+    description: Bucket conformity snapshots and drift (Phase 1).
+  - name: Classifications
+    description: Review queue and user overrides (Phase 1).
+  - name: System
+    description: Health and local-model status (Phase 1).
+  - name: Later phases
+    description: Planning stubs only; see `x-phase` on each operation.
+paths:
+  /imports:
+    post:
+      tags: [Imports]
+      operationId: previewImport
+      summary: Upload a positions CSV and preview the diff; nothing is committed.
+      description: |
+        Parses and normalizes the file, compares it with the latest committed import
+        for the same provenance, and returns new/changed/closed positions plus
+        row warnings. Re-uploading an identical file returns the existing import.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Brokerage positions CSV export.
+                source:
+                  $ref: '#/components/schemas/ProvenanceSource'
+                  description: Defaults to the configured local source; non-local deployments accept only `demo`.
+            encoding:
+              file:
+                contentType: text/csv
+      responses:
+        '201':
+          description: Preview created (or existing identical import returned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+              example:
+                importId: imp_demo_001
+                status: preview
+                asOf: '2027-01-15'
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                accounts: [demo_taxable, demo_retirement]
+                diff:
+                  new: [DEMO]
+                  changed: [ACME]
+                  closed: [OLDCO]
+                  unchangedCount: 8
+                warnings:
+                  - row: 7
+                    code: COST_BASIS_MISSING
+                    message: Cost basis is missing; it will be stored as null.
+                createdAt: '2027-01-15T21:00:00Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /imports/{importId}/commit:
+    post:
+      tags: [Imports]
+      operationId: commitImport
+      summary: Commit a previewed import after user confirmation.
+      description: |
+        Stores positions, runs deterministic classification first, queues borderline
+        holdings for AI-1 or human review, and creates a conformity snapshot in one
+        transaction. If the local model is unavailable, the import still commits and
+        borderline holdings wait in the review queue with the reason recorded.
+      parameters:
+        - $ref: '#/components/parameters/ImportId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm:
+                  type: boolean
+                  const: true
+                  description: Must be true; this is the human approval gate.
+            example: { confirm: true }
+      responses:
+        '200':
+          description: Import committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportCommitResult'
+              example:
+                importId: imp_demo_001
+                status: committed
+                snapshotId: snap_demo_001
+                datasetId: demo-portfolio
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                asOf: '2027-01-15'
+                positionsStored: 11
+                classificationsQueued: [DEMO]
+                aiStatus: available
+                auditId: aud_demo_001
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /positions:
+    get:
+      tags: [Positions]
+      operationId: listPositions
+      summary: List positions with weights, buckets, and freshness.
+      parameters:
+        - name: account
+          in: query
+          schema: { type: string }
+          description: Account label filter, for example `demo_retirement`.
+        - name: bucket
+          in: query
+          schema: { $ref: '#/components/schemas/BucketId' }
+        - name: snapshotId
+          in: query
+          schema: { type: string }
+          description: Defaults to the latest committed snapshot.
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Positions for one snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PositionList'
+              example:
+                snapshotId: snap_demo_001
+                asOf: '2027-01-15'
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                totalValueUsdCents: 10000000
+                totalValueDisplay: $100,000.00
+                positions:
+                  - ticker: ACME
+                    account: demo_retirement
+                    shares: 250
+                    priceUsdCents: 12000
+                    priceDisplay: $120.00
+                    marketValueUsdCents: 3000000
+                    marketValueDisplay: $30,000.00
+                    weightPct: 30.0
+                    bucket: fits_preference
+                    instrumentType: us_operating_company
+                    themes: [industrial_automation]
+                    classificationMethod: deterministic_rule
+                    freshnessDays: 0
+                    stale: false
+                nextCursor: null
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /config:
+    get:
+      tags: [Configuration]
+      operationId: getConfig
+      summary: Get the active profile with parameter-registry metadata.
+      description: |
+        The settings UI renders editors from this metadata (default, range, unit,
+        group, allowed values) so no setting is hard-coded in the front end.
+      responses:
+        '200':
+          description: Active configuration profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigProfile'
+              example:
+                profileVersion: 1
+                name: Demo balanced profile
+                active: true
+                createdAt: '2027-01-01T00:00:00Z'
+                parameters:
+                  - name: classification.autoAcceptConfidence
+                    value: 0.65
+                    default: 0.65
+                    type: ratio
+                    unit: ratio
+                    group: classification
+                    allowedRange: [0.5, 0.95]
+                    description: Below this confidence, AI-1 results go to human review.
+                  - name: actionQueue.assertivenessMode
+                    value: sized_with_funding
+                    default: sized_with_funding
+                    type: enum
+                    unit: enum
+                    group: actionQueue
+                    allowed: [flags_only, sized, sized_with_funding]
+                    description: How directive later-phase action cards may be.
+    put:
+      tags: [Configuration]
+      operationId: updateConfig
+      summary: Apply validated parameter changes as a new profile version.
+      description: |
+        All changes validate as a set, including cross-field rules such as
+        minimum <= target <= maximum. On any failure, nothing is applied.
+        Applying a policy change changes the yardstick, never the holdings.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigChangeRequest'
+            example:
+              baseProfileVersion: 1
+              changes:
+                policy.speculativeTail.maxPct: 8.0
+              reason: Tighten the dummy tail cap for the demo.
+      responses:
+        '200':
+          description: New profile version applied and conformity recomputed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigApplyResult'
+              example:
+                profileVersion: 2
+                previousProfileVersion: 1
+                active: true
+                snapshotId: snap_demo_002
+                auditId: aud_demo_002
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /config/preview:
+    post:
+      tags: [Configuration]
+      operationId: previewConfig
+      summary: Preview the impact of parameter changes; read-only, nothing saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigChangeRequest'
+            example:
+              baseProfileVersion: 1
+              changes:
+                policy.speculativeTail.maxPct: 8.0
+                policy.speculativeTail.targetPct: 6.0
+      responses:
+        '200':
+          description: Validation result and projected impact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigPreview'
+              example:
+                valid: true
+                baseProfileVersion: 1
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                conformity:
+                  scoreBefore: 98.0
+                  scoreAfter: 91.0
+                  newViolations:
+                    - rule: speculative_tail_cap
+                      weightPct: 9.0
+                      maxPct: 8.0
+                      distancePp: 1.0
+                      pointsLost: 7.0
+                  resolvedViolations: []
+                notes:
+                  - Preview only; holdings and the active profile are unchanged.
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /config/profiles:
+    get:
+      tags: [Configuration]
+      operationId: listConfigProfiles
+      summary: List profile versions and presets, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Profile history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigProfileList'
+              example:
+                profiles:
+                  - profileVersion: 2
+                    name: Demo tightened tail
+                    active: true
+                    parentVersion: 1
+                    createdAt: '2027-01-15T21:05:00Z'
+                    changeSummary: policy.speculativeTail.maxPct 10 -> 8
+                  - profileVersion: 1
+                    name: Demo balanced profile
+                    active: false
+                    parentVersion: null
+                    createdAt: '2027-01-01T00:00:00Z'
+                    changeSummary: Initial dummy profile.
+                nextCursor: null
+  /config/profiles/{version}/activate:
+    post:
+      tags: [Configuration]
+      operationId: activateConfigProfile
+      summary: Re-activate a prior profile version (rollback).
+      description: History is never rewritten; rollback changes the active yardstick only and never trades.
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+            example: { reason: Restore the prior dummy policy. }
+      responses:
+        '200':
+          description: Profile activated and conformity recomputed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigApplyResult'
+              example:
+                profileVersion: 1
+                previousProfileVersion: 2
+                active: true
+                snapshotId: snap_demo_003
+                auditId: aud_demo_003
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /policies/current:
+    get:
+      tags: [Policies]
+      operationId: getCurrentPolicy
+      summary: Get the portfolio-policy view of the active profile.
+      responses:
+        '200':
+          description: Current bucket bands and caps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+              example:
+                policyVersion: 1
+                profileVersion: 1
+                name: Demo balanced profile
+                buckets:
+                  - bucket: fits_preference
+                    targetPct: 35.0
+                    minPct: 28.0
+                    maxPct: 42.0
+                  - bucket: quality_expensive
+                    targetPct: 25.0
+                    minPct: 18.0
+                    maxPct: 32.0
+                  - bucket: diversifiers
+                    targetPct: 25.0
+                    minPct: 18.0
+                    maxPct: 32.0
+                  - bucket: speculative_tail
+                    targetPct: 7.0
+                    minPct: 0.0
+                    maxPct: 10.0
+                  - bucket: cash
+                    targetPct: 8.0
+                    minPct: 4.0
+                    maxPct: 12.0
+                caps:
+                  singleNameCapPct: 5.0
+                  themeCapPct: { ai_datacenter: 45.0 }
+                  unclassifiedTolerancePct: 0.0
+                  unclassifiedGraceDays: 7
+    put:
+      tags: [Policies]
+      operationId: updateCurrentPolicy
+      summary: Replace policy parameters; creates a new profile version.
+      description: |
+        Convenience view over `PUT /config`. The same validation, preview, audit,
+        and rollback rules apply. Bucket targets need not be presented as advice;
+        they are user-chosen policy parameters.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyUpdateRequest'
+            example:
+              baseProfileVersion: 1
+              buckets:
+                - bucket: speculative_tail
+                  targetPct: 6.0
+                  minPct: 0.0
+                  maxPct: 8.0
+              reason: Dummy policy edit.
+      responses:
+        '200':
+          description: Updated policy and new profile version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyApplyResult'
+              example:
+                policy:
+                  policyVersion: 2
+                  profileVersion: 2
+                  name: Demo tightened tail
+                  buckets:
+                    - bucket: speculative_tail
+                      targetPct: 6.0
+                      minPct: 0.0
+                      maxPct: 8.0
+                  caps:
+                    singleNameCapPct: 5.0
+                    themeCapPct: { ai_datacenter: 45.0 }
+                    unclassifiedTolerancePct: 0.0
+                    unclassifiedGraceDays: 7
+                snapshotId: snap_demo_002
+                auditId: aud_demo_002
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /policies/{version}:
+    get:
+      tags: [Policies]
+      operationId: getPolicyVersion
+      summary: Get the policy view for one historical profile version.
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Historical policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+        '404': { $ref: '#/components/responses/NotFound' }
+  /conformity/latest:
+    get:
+      tags: [Conformity]
+      operationId: getLatestConformity
+      summary: Get the latest conformity snapshot, optionally with AI-2 explanation.
+      description: |
+        Numbers are computed by deterministic code. If `explain=true`, AI-2 may
+        narrate only the computed facts; every number in the narrative is checked
+        before display. If the model is unavailable, template text is returned with
+        `aiStatus: unavailable` and a fix hint.
+      parameters:
+        - name: explain
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Latest conformity snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConformitySnapshot'
+              example:
+                snapshotId: snap_demo_001
+                asOf: '2027-01-15T21:00:00Z'
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                profileVersion: 1
+                policyVersion: 1
+                score: 98.0
+                totalValueUsdCents: 10000000
+                totalValueDisplay: $100,000.00
+                buckets:
+                  - bucket: fits_preference
+                    weightPct: 36.0
+                    targetPct: 35.0
+                    band: [28.0, 42.0]
+                    status: in_band
+                    distanceToBandPp: 0.0
+                    distanceToTargetPp: 1.0
+                  - bucket: speculative_tail
+                    weightPct: 9.0
+                    targetPct: 7.0
+                    band: [0.0, 10.0]
+                    status: in_band
+                    distanceToBandPp: 0.0
+                    distanceToTargetPp: 2.0
+                    headroomPp: 1.0
+                  - bucket: unclassified
+                    weightPct: 1.0
+                    targetPct: 0.0
+                    band: [0.0, 0.0]
+                    status: violation
+                    distanceToBandPp: 1.0
+                    distanceToTargetPp: 1.0
+                violations:
+                  - rule: unclassified_max
+                    severity: warn
+                    distancePp: 1.0
+                    pointsLost: 2.0
+                    positions: [DEMO]
+                    daysOpen: 1
+                    message: DEMO is unclassified and needs a bucket decision.
+                drift:
+                  - bucket: fits_preference
+                    totalPp: 1.0
+                    pricePp: 0.8
+                    tradePp: 0.0
+                    incomePp: 0.2
+                    reclassificationPp: 0.0
+                    topContributors: [ACME]
+                explanation:
+                  text: Score 98.0. The speculative tail is 9.0%, leaving 1.0 percentage point of headroom under the 10.0% cap. DEMO is unclassified.
+                  source: ai
+                  model: ollama:example-fast-model
+                  promptVersion: ai2/v1
+                  numbersVerified: true
+                aiStatus: available
+                auditId: aud_demo_004
+        '404': { $ref: '#/components/responses/NotFound' }
+  /conformity/run:
+    post:
+      tags: [Conformity]
+      operationId: runConformity
+      summary: Recompute conformity from stored inputs and save a snapshot.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                profileVersion:
+                  type: integer
+                  minimum: 1
+                  description: Defaults to the active profile.
+                compareToSnapshotId:
+                  type: string
+                  description: Snapshot used for drift attribution.
+                explain:
+                  type: boolean
+                  default: false
+            example:
+              profileVersion: 1
+              compareToSnapshotId: snap_demo_000
+              explain: true
+      responses:
+        '201':
+          description: New conformity snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConformitySnapshot'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /classifications/review:
+    get:
+      tags: [Classifications]
+      operationId: listClassificationReview
+      summary: List holdings awaiting a bucket decision.
+      description: |
+        Items arrive here when deterministic rules cannot classify a holding, AI-1
+        confidence is below the configured threshold, AI output is invalid, or the
+        model is unavailable. A user override always wins.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Review queue page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificationReviewList'
+              example:
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                queue:
+                  - reviewId: rev_demo_001
+                    ticker: DEMO
+                    instrumentType: us_operating_company
+                    currentBucket: unclassified
+                    aiSuggestion: speculative_tail
+                    confidence: 0.52
+                    autoAcceptThreshold: 0.65
+                    evidence:
+                      - claim: Fictional DEMO has negative free cash flow in the dummy fixture.
+                        source: demo_fixture
+                    counterEvidence:
+                      - claim: Fictional DEMO revenue is growing quickly in the dummy fixture.
+                        source: demo_fixture
+                    model: ollama:example-fast-model
+                    promptVersion: ai1/v1
+                    reason: low_confidence
+                    createdAt: '2027-01-15T21:01:00Z'
+                nextCursor: null
+  /classifications/{ticker}/override:
+    post:
+      tags: [Classifications]
+      operationId: overrideClassification
+      summary: Set a user bucket override for one ticker.
+      parameters:
+        - name: ticker
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Z][A-Z0-9.\-]{0,14}$' }
+          example: DEMO
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bucket, reason]
+              properties:
+                bucket: { $ref: '#/components/schemas/BucketId' }
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Human reason; stored with the override and usable as a local eval label.
+                rememberAsEvalLabel:
+                  type: boolean
+                  default: true
+                  description: Real labels stay local/gitignored; committed fixtures must be synthetic.
+            example:
+              bucket: speculative_tail
+              reason: Fictional DEMO is unprofitable in the dummy fixture and held only for option value.
+              rememberAsEvalLabel: true
+      responses:
+        '200':
+          description: Override stored; conformity should be recomputed or a new snapshot ID returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificationOverrideResult'
+              example:
+                ticker: DEMO
+                bucket: speculative_tail
+                method: user_override
+                previousAiSuggestion:
+                  bucket: speculative_tail
+                  confidence: 0.52
+                rememberedAsEvalLabel: true
+                snapshotId: snap_demo_004
+                auditId: aud_demo_005
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Liveness, deployment mode, and data-source provenance. Never returns positions.
+      responses:
+        '200':
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                deployment: local
+                dataSource: demo
+                datasetId: demo-portfolio
+                version: 0.1.0
+                checkedAt: '2027-01-15T21:02:00Z'
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /models/status:
+    get:
+      tags: [System]
+      operationId: getModelsStatus
+      summary: Local model runtime status with plain-English reason and fix hint.
+      responses:
+        '200':
+          description: Model status. Unavailable AI is a normal degraded state, not a server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelsStatus'
+              example:
+                runtime: ollama
+                status: unavailable
+                reason: Ollama is not running.
+                fixHint: Start Ollama, then retry.
+                models:
+                  - role: fast
+                    configuredModel: example-fast-model
+                    installed: false
+                    loaded: false
+                  - role: primary
+                    configuredModel: example-primary-model
+                    installed: false
+                    loaded: false
+                checkedAt: '2027-01-15T21:02:00Z'
+  /scorecards:
+    post:
+      tags: [Later phases]
+      operationId: createScorecard
+      summary: '[Phase 2 stub] Generate an earnings-durability scorecard.'
+      x-phase: 2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticker]
+              properties:
+                ticker: { type: string, example: ACME }
+                includeChangeView: { type: boolean, default: true }
+      responses:
+        '201':
+          description: Scorecard with computed tests, verified claims, confidence, and data gaps.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /scorecards/{ticker}:
+    get:
+      tags: [Later phases]
+      operationId: getScorecard
+      summary: '[Phase 2 stub] Read the latest scorecard and change view.'
+      x-phase: 2
+      parameters:
+        - name: ticker
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Latest scorecard.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /stress-tests/translate:
+    post:
+      tags: [Later phases]
+      operationId: translateStressTest
+      summary: '[Phase 3 stub] Translate a scenario sentence into an editable shock table.'
+      x-phase: 3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scenario]
+              properties:
+                scenario: { type: string, example: Fictional data-center spending slows for one year. }
+      responses:
+        '200':
+          description: Editable shocks and AI-5 warnings; nothing computed yet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+        '503': { $ref: '#/components/responses/AiUnavailable' }
+  /stress-tests/run:
+    post:
+      tags: [Later phases]
+      operationId: runStressTest
+      summary: '[Phase 3 stub] Compute an approved shock table deterministically.'
+      x-phase: 3
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shocks]
+              properties:
+                shocks:
+                  type: array
+                  maxItems: 50
+                  items: { $ref: '#/components/schemas/Shock' }
+                saveAs: { type: string }
+      responses:
+        '200':
+          description: Dollar/percent impact, post-shock buckets, contributors, and cash cushion.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /stress-tests/reverse:
+    post:
+      tags: [Later phases]
+      operationId: reverseStressTest
+      summary: '[Phase 3 stub] Find the uniform shock that causes a target loss.'
+      x-phase: 3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetLossPct]
+              properties:
+                targetLossPct: { type: number, minimum: 0, maximum: 100, example: 15 }
+                scope: { type: string, enum: [equities, portfolio], default: equities }
+      responses:
+        '200':
+          description: Required shock and dominant positions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /action-cards:
+    get:
+      tags: [Later phases]
+      operationId: listActionCards
+      summary: '[Phase 4 stub] List decision cards. Starts in sized_with_funding mode; never trades.'
+      x-phase: 4
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Cards with trigger evidence, counterargument, confidence, and freshness.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '409': { $ref: '#/components/responses/StaleData' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /action-cards/{cardId}/decision:
+    post:
+      tags: [Later phases]
+      operationId: decideActionCard
+      summary: '[Phase 4 stub] Approve, reject, or defer a card with a reason.'
+      x-phase: 4
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, reason]
+              properties:
+                decision: { type: string, enum: [approve, reject, defer] }
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+                revisitAfter: { type: string, format: date }
+      responses:
+        '200':
+          description: Decision journaled. Approval records intent only; any trade happens outside Keel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /watchlist/screen:
+    post:
+      tags: [Later phases]
+      operationId: runWatchlistScreen
+      summary: '[Phase 5 stub] Run point-in-time bucket-specific watchlist lane screens.'
+      x-phase: 5
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                universe: { type: string, example: demo_universe }
+                maxAdditions: { type: integer, minimum: 0, maximum: 20 }
+                lanes:
+                  type: array
+                  items: { type: string, enum: [fits_preference, quality_expensive, diversifiers, speculative_tail, cash] }
+      responses:
+        '201':
+          description: Screen run summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /watchlist/candidates:
+    get:
+      tags: [Later phases]
+      operationId: listWatchlistCandidates
+      summary: '[Phase 5 stub] List lane candidates with computed gates, brief, bear case, and triggers.'
+      x-phase: 5
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Candidate page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /evals/run:
+    post:
+      tags: [Later phases]
+      operationId: runEval
+      summary: '[Evals stub] Run one evaluation suite against a model/prompt pair.'
+      x-phase: evals
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [suite, model, promptVersion]
+              properties:
+                suite: { type: string, example: ai1_classification }
+                model: { type: string, example: example-fast-model }
+                promptVersion: { type: string, example: ai1/v1 }
+                datasetVersion: { type: string, example: synthetic-labels-v1 }
+      responses:
+        '201':
+          description: Eval run summary with metrics and regressions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /evals/runs:
+    get:
+      tags: [Later phases]
+      operationId: listEvalRuns
+      summary: '[Evals stub] List evaluation runs, newest first.'
+      x-phase: evals
+      parameters:
+        - name: suite
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Eval run page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LaterPhaseResult' }
+        '501': { $ref: '#/components/responses/NotImplemented' }
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-generated unique key. Same key + same body returns the original result; same key + different body is a 409 conflict.
+      schema: { type: string, minLength: 8, maxLength: 128 }
+      example: demo-request-0001
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema: { type: string }
+      example: imp_demo_001
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from a prior response. Do not construct cursors by hand.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      description: Page size.
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+  responses:
+    BadRequest:
+      description: Malformed request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: BAD_REQUEST, message: The request could not be read., details: {} } }
+    NotFound:
+      description: Requested object does not exist.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: NOT_FOUND, message: No such import exists., details: {} } }
+    Conflict:
+      description: State or idempotency conflict; nothing was partially applied.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: CONFLICT, message: This import was already committed with different contents., details: {} } }
+    ValidationError:
+      description: Validation failed; field details name every problem and nothing was applied.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: CONFIG_VALIDATION
+              message: 1 parameter failed validation; no changes applied.
+              details:
+                fields:
+                  - parameter: policy.speculativeTail.maxPct
+                    value: 140
+                    allowedRange: [0, 30]
+                    unit: pct
+                    message: Must be between 0 and 30 percentage points.
+    StaleData:
+      description: An input is older than its freshness budget (maximum allowed age).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: STALE_DATA
+              message: Prices are 3 trading days old; action cards are blocked.
+              details: { dataset: prices, asOf: '2027-01-12', budgetDays: 1 }
+    AiUnavailable:
+      description: Local AI is unavailable; deterministic features still work where specified.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: AI_UNAVAILABLE
+              message: Ollama is not running.
+              details: { fixHint: Start Ollama, then retry. }
+    ServiceUnavailable:
+      description: Service or a required local dependency is unavailable.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotImplemented:
+      description: Later-phase stub; not implemented in Phase 1.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: NOT_IMPLEMENTED, message: This endpoint arrives in a later phase., details: {} } }
+  schemas:
+    ProvenanceSource:
+      type: string
+      enum: [real, demo]
+      description: '`real` is local-only. `demo` is synthetic and safe to publish.'
+    Provenance:
+      type: object
+      required: [source, datasetId, datasetVersion]
+      properties:
+        source: { $ref: '#/components/schemas/ProvenanceSource' }
+        datasetId: { type: string, example: demo-portfolio }
+        datasetVersion: { type: string, example: '1' }
+    BucketId:
+      type: string
+      enum: [fits_preference, quality_expensive, diversifiers, speculative_tail, cash, unclassified]
+      description: |
+        Frozen Phase 1 bucket identifiers, matching the policy specification and
+        data dictionary. Renaming one requires a deliberate contract revision.
+    InstrumentType:
+      type: string
+      enum: [us_operating_company, foreign_adr, etf, money_market_fund, bond_fund, other]
+    AiStatus:
+      type: string
+      enum: [available, unavailable, not_requested, degraded]
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable code, for example `STALE_DATA`.
+              example: STALE_DATA
+            message:
+              type: string
+              description: Plain-English explanation for the user.
+              example: Prices are 3 trading days old; action cards are blocked.
+            details:
+              type: object
+              additionalProperties: true
+              description: Structured context. Field-validation errors use `details.fields[]`.
+    ImportWarning:
+      type: object
+      required: [message]
+      properties:
+        row: { type: [integer, 'null'], minimum: 1 }
+        code: { type: string }
+        message: { type: string }
+    ImportPreview:
+      type: object
+      required: [importId, status, asOf, provenance, accounts, diff, warnings, createdAt]
+      properties:
+        importId: { type: string }
+        status: { type: string, enum: [preview, committed, rejected] }
+        asOf: { type: string, format: date }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        accounts:
+          type: array
+          items: { type: string }
+        diff:
+          type: object
+          required: [new, changed, closed, unchangedCount]
+          properties:
+            new: { type: array, items: { type: string } }
+            changed: { type: array, items: { type: string } }
+            closed: { type: array, items: { type: string } }
+            unchangedCount: { type: integer, minimum: 0 }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/ImportWarning' }
+        createdAt: { type: string, format: date-time }
+    ImportCommitResult:
+      type: object
+      required: [importId, status, snapshotId, provenance, asOf, positionsStored, classificationsQueued, aiStatus]
+      properties:
+        importId: { type: string }
+        status: { type: string, const: committed }
+        snapshotId: { type: string }
+        datasetId: { type: string }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        asOf: { type: string, format: date }
+        positionsStored: { type: integer, minimum: 0 }
+        classificationsQueued:
+          type: array
+          items: { type: string }
+        aiStatus: { $ref: '#/components/schemas/AiStatus' }
+        aiUnavailableReason: { type: [string, 'null'] }
+        fixHint: { type: [string, 'null'] }
+        auditId: { type: string }
+    Position:
+      type: object
+      required: [ticker, account, shares, marketValueUsdCents, weightPct, bucket, instrumentType, freshnessDays, stale]
+      properties:
+        ticker: { type: string, example: ACME }
+        account: { type: string, example: demo_retirement }
+        shares:
+          type: number
+          description: Share count; fractional shares are allowed. Money fields remain integer cents.
+          example: 250
+        priceUsdCents: { type: [integer, 'null'] }
+        priceDisplay: { type: [string, 'null'] }
+        marketValueUsdCents: { type: integer }
+        marketValueDisplay: { type: string }
+        costBasisUsdCents: { type: [integer, 'null'] }
+        weightPct:
+          type: number
+          description: Share of total portfolio value, in percentage points.
+          example: 30.0
+        bucket: { $ref: '#/components/schemas/BucketId' }
+        instrumentType: { $ref: '#/components/schemas/InstrumentType' }
+        themes:
+          type: array
+          items: { type: string }
+        classificationMethod:
+          type: string
+          enum: [deterministic_rule, ai, user_override, unclassified]
+        freshnessDays: { type: integer, minimum: 0 }
+        stale: { type: boolean }
+    PositionList:
+      type: object
+      required: [snapshotId, asOf, provenance, positions, nextCursor]
+      properties:
+        snapshotId: { type: string }
+        asOf: { type: string, format: date }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        totalValueUsdCents: { type: integer }
+        totalValueDisplay: { type: string }
+        positions:
+          type: array
+          items: { $ref: '#/components/schemas/Position' }
+        nextCursor: { type: [string, 'null'] }
+    ParameterValue:
+      description: JSON scalar or list permitted by the parameter registry.
+      oneOf:
+        - { type: string }
+        - { type: number }
+        - { type: boolean }
+        - { type: array, items: { type: string } }
+    Parameter:
+      type: object
+      required: [name, value, default, type, group, description]
+      properties:
+        name: { type: string, example: classification.autoAcceptConfidence }
+        value: { $ref: '#/components/schemas/ParameterValue' }
+        default: { $ref: '#/components/schemas/ParameterValue' }
+        type: { type: string, enum: [pct, ratio, usd, days, count, enum, bool, string, list] }
+        unit: { type: string }
+        group: { type: string }
+        allowedRange:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: number }
+        allowed:
+          type: array
+          items: { type: string }
+        description: { type: string }
+    ConfigProfile:
+      type: object
+      required: [profileVersion, name, active, createdAt, parameters]
+      properties:
+        profileVersion: { type: integer, minimum: 1 }
+        name: { type: string }
+        active: { type: boolean }
+        parentVersion: { type: [integer, 'null'] }
+        createdAt: { type: string, format: date-time }
+        parameters:
+          type: array
+          items: { $ref: '#/components/schemas/Parameter' }
+    ConfigProfileSummary:
+      type: object
+      required: [profileVersion, name, active, createdAt]
+      properties:
+        profileVersion: { type: integer, minimum: 1 }
+        name: { type: string }
+        active: { type: boolean }
+        parentVersion: { type: [integer, 'null'] }
+        createdAt: { type: string, format: date-time }
+        changeSummary: { type: string }
+    ConfigProfileList:
+      type: object
+      required: [profiles, nextCursor]
+      properties:
+        profiles:
+          type: array
+          items: { $ref: '#/components/schemas/ConfigProfileSummary' }
+        nextCursor: { type: [string, 'null'] }
+    ConfigChangeRequest:
+      type: object
+      required: [changes]
+      properties:
+        baseProfileVersion:
+          type: integer
+          minimum: 1
+          description: Optimistic-concurrency guard; mismatch returns 409.
+        changes:
+          type: object
+          minProperties: 1
+          additionalProperties: { $ref: '#/components/schemas/ParameterValue' }
+          description: Map of registry parameter name to new value.
+        reason: { type: string, maxLength: 500 }
+    ConfigApplyResult:
+      type: object
+      required: [profileVersion, active, auditId]
+      properties:
+        profileVersion: { type: integer, minimum: 1 }
+        previousProfileVersion: { type: [integer, 'null'] }
+        active: { type: boolean }
+        snapshotId: { type: [string, 'null'] }
+        auditId: { type: string }
+    Violation:
+      type: object
+      required: [rule, distancePp, pointsLost, message]
+      properties:
+        rule: { type: string, example: speculative_tail_cap }
+        bucket: { $ref: '#/components/schemas/BucketId' }
+        severity: { type: string, enum: [info, warn, critical] }
+        weightPct: { type: number }
+        minPct: { type: number }
+        maxPct: { type: number }
+        distancePp:
+          type: number
+          minimum: 0
+          description: How far outside the band/cap, in percentage points.
+        pointsLost: { type: number, minimum: 0 }
+        positions:
+          type: array
+          items: { type: string }
+        daysOpen: { type: integer, minimum: 0 }
+        message: { type: string }
+    ConfigPreview:
+      type: object
+      required: [valid, baseProfileVersion, conformity]
+      properties:
+        valid: { type: boolean }
+        baseProfileVersion: { type: integer, minimum: 1 }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        conformity:
+          type: object
+          required: [scoreBefore, scoreAfter, newViolations, resolvedViolations]
+          properties:
+            scoreBefore: { type: number, minimum: 0, maximum: 100 }
+            scoreAfter: { type: number, minimum: 0, maximum: 100 }
+            newViolations:
+              type: array
+              items: { $ref: '#/components/schemas/Violation' }
+            resolvedViolations:
+              type: array
+              items: { $ref: '#/components/schemas/Violation' }
+        notes:
+          type: array
+          items: { type: string }
+    BucketPolicy:
+      type: object
+      required: [bucket, targetPct, minPct, maxPct]
+      properties:
+        bucket: { $ref: '#/components/schemas/BucketId' }
+        targetPct: { type: number, minimum: 0, maximum: 100 }
+        minPct: { type: number, minimum: 0, maximum: 100 }
+        maxPct: { type: number, minimum: 0, maximum: 100 }
+    PolicyCaps:
+      type: object
+      properties:
+        singleNameCapPct: { type: number, minimum: 0, maximum: 100 }
+        themeCapPct:
+          type: object
+          additionalProperties: { type: number, minimum: 0, maximum: 100 }
+        unclassifiedTolerancePct: { type: number, minimum: 0, maximum: 100 }
+        unclassifiedGraceDays: { type: integer, minimum: 0 }
+    Policy:
+      type: object
+      required: [policyVersion, profileVersion, name, buckets, caps]
+      properties:
+        policyVersion: { type: integer, minimum: 1 }
+        profileVersion: { type: integer, minimum: 1 }
+        name: { type: string }
+        buckets:
+          type: array
+          items: { $ref: '#/components/schemas/BucketPolicy' }
+        caps: { $ref: '#/components/schemas/PolicyCaps' }
+    PolicyUpdateRequest:
+      type: object
+      required: [buckets]
+      properties:
+        baseProfileVersion: { type: integer, minimum: 1 }
+        buckets:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BucketPolicy' }
+        caps: { $ref: '#/components/schemas/PolicyCaps' }
+        reason: { type: string, maxLength: 500 }
+    PolicyApplyResult:
+      type: object
+      required: [policy, auditId]
+      properties:
+        policy: { $ref: '#/components/schemas/Policy' }
+        snapshotId: { type: [string, 'null'] }
+        auditId: { type: string }
+    BucketConformity:
+      type: object
+      required: [bucket, weightPct, targetPct, band, status, distanceToBandPp, distanceToTargetPp]
+      properties:
+        bucket: { $ref: '#/components/schemas/BucketId' }
+        weightPct: { type: number }
+        targetPct: { type: number }
+        band:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: number }
+          description: '[minPct, maxPct] in percentage points.'
+        status: { type: string, enum: [in_band, below_min, above_max, violation] }
+        distanceToBandPp: { type: number, minimum: 0 }
+        distanceToTargetPp:
+          type: number
+          description: Signed difference from target, in percentage points.
+        headroomPp:
+          type: number
+          description: Distance to the nearest cap/max, when meaningful.
+        valueUsdCents: { type: integer }
+        valueDisplay: { type: string }
+        distanceToBandUsdCents:
+          type: integer
+          description: Signed cents to reach the nearest band edge; negative means trim, positive means add. Deterministic code computes this.
+    DriftEntry:
+      type: object
+      required: [bucket, totalPp, pricePp, tradePp, incomePp, reclassificationPp]
+      properties:
+        bucket: { $ref: '#/components/schemas/BucketId' }
+        totalPp: { type: number }
+        pricePp: { type: number }
+        tradePp: { type: number }
+        incomePp: { type: number }
+        reclassificationPp: { type: number }
+        topContributors:
+          type: array
+          items: { type: string }
+    Explanation:
+      type: object
+      required: [text, source, numbersVerified]
+      properties:
+        text: { type: string }
+        source: { type: string, enum: [ai, template] }
+        model: { type: [string, 'null'] }
+        promptVersion: { type: [string, 'null'] }
+        numbersVerified:
+          type: boolean
+          description: True only after deterministic code checks every number in the text against computed facts.
+    ConformitySnapshot:
+      type: object
+      required: [snapshotId, asOf, provenance, profileVersion, policyVersion, score, buckets, violations, drift, aiStatus]
+      properties:
+        snapshotId: { type: string }
+        asOf: { type: string, format: date-time }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        profileVersion: { type: integer, minimum: 1 }
+        policyVersion: { type: integer, minimum: 1 }
+        score: { type: number, minimum: 0, maximum: 100 }
+        totalValueUsdCents: { type: integer }
+        totalValueDisplay: { type: string }
+        buckets:
+          type: array
+          items: { $ref: '#/components/schemas/BucketConformity' }
+        violations:
+          type: array
+          items: { $ref: '#/components/schemas/Violation' }
+        drift:
+          type: array
+          items: { $ref: '#/components/schemas/DriftEntry' }
+        explanation:
+          oneOf:
+            - { $ref: '#/components/schemas/Explanation' }
+            - { type: 'null' }
+        aiStatus: { $ref: '#/components/schemas/AiStatus' }
+        aiUnavailableReason: { type: [string, 'null'] }
+        fixHint: { type: [string, 'null'] }
+        auditId: { type: string }
+    EvidenceItem:
+      type: object
+      required: [claim]
+      properties:
+        claim: { type: string }
+        source: { type: string }
+        citationId: { type: [string, 'null'] }
+        asOf: { type: [string, 'null'], format: date }
+    ClassificationReviewItem:
+      type: object
+      required: [reviewId, ticker, currentBucket, confidence, autoAcceptThreshold, evidence, counterEvidence, reason, createdAt]
+      properties:
+        reviewId: { type: string }
+        ticker: { type: string }
+        instrumentType: { $ref: '#/components/schemas/InstrumentType' }
+        currentBucket: { $ref: '#/components/schemas/BucketId' }
+        aiSuggestion:
+          oneOf:
+            - { $ref: '#/components/schemas/BucketId' }
+            - { type: 'null' }
+        confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        autoAcceptThreshold: { type: number, minimum: 0, maximum: 1 }
+        evidence:
+          type: array
+          items: { $ref: '#/components/schemas/EvidenceItem' }
+        counterEvidence:
+          type: array
+          items: { $ref: '#/components/schemas/EvidenceItem' }
+        model: { type: [string, 'null'] }
+        promptVersion: { type: [string, 'null'] }
+        reason:
+          type: string
+          enum: [low_confidence, invalid_ai_output, ai_unavailable, ambiguous_instrument, rule_conflict]
+        aiUnavailableReason: { type: [string, 'null'] }
+        fixHint: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    ClassificationReviewList:
+      type: object
+      required: [provenance, queue, nextCursor]
+      properties:
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        queue:
+          type: array
+          items: { $ref: '#/components/schemas/ClassificationReviewItem' }
+        nextCursor: { type: [string, 'null'] }
+    ClassificationOverrideResult:
+      type: object
+      required: [ticker, bucket, method, rememberedAsEvalLabel, auditId]
+      properties:
+        ticker: { type: string }
+        bucket: { $ref: '#/components/schemas/BucketId' }
+        method: { type: string, const: user_override }
+        previousAiSuggestion:
+          type: [object, 'null']
+          properties:
+            bucket: { $ref: '#/components/schemas/BucketId' }
+            confidence: { type: number, minimum: 0, maximum: 1 }
+        rememberedAsEvalLabel: { type: boolean }
+        snapshotId: { type: [string, 'null'] }
+        auditId: { type: string }
+    Health:
+      type: object
+      required: [status, deployment, dataSource, checkedAt]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        deployment: { type: string, enum: [local, non_local] }
+        dataSource: { $ref: '#/components/schemas/ProvenanceSource' }
+        datasetId: { type: [string, 'null'] }
+        version: { type: string }
+        checkedAt: { type: string, format: date-time }
+    ModelRoleStatus:
+      type: object
+      required: [role, configuredModel, installed, loaded]
+      properties:
+        role: { type: string, enum: [fast, primary, embedding] }
+        configuredModel: { type: [string, 'null'] }
+        installed: { type: boolean }
+        loaded: { type: boolean }
+    ModelsStatus:
+      type: object
+      required: [runtime, status, models, checkedAt]
+      properties:
+        runtime: { type: string, example: ollama }
+        status: { type: string, enum: [available, unavailable, degraded] }
+        reason: { type: [string, 'null'] }
+        fixHint: { type: [string, 'null'] }
+        models:
+          type: array
+          items: { $ref: '#/components/schemas/ModelRoleStatus' }
+        checkedAt: { type: string, format: date-time }
+    Shock:
+      type: object
+      required: [scope, key, shockPct]
+      properties:
+        scope: { type: string, enum: [theme, sector, ticker, bucket] }
+        key: { type: string, example: ai_datacenter }
+        shockPct:
+          type: number
+          minimum: -90
+          maximum: 100
+          description: Percentage change applied by deterministic code; out-of-range values are rejected, never silently clamped.
+    LaterPhaseResult:
+      type: object
+      description: |
+        Planning stub. The owning phase must replace this with a complete schema
+        before implementation. Common provenance fields are shown now so later work
+        does not invent a second convention.
+      properties:
+        asOf: { type: string, format: date-time }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        profileVersion: { type: integer, minimum: 1 }
+        model: { type: [string, 'null'] }
+        promptVersion: { type: [string, 'null'] }
+        aiStatus: { $ref: '#/components/schemas/AiStatus' }
+        auditId: { type: string }
+      additionalProperties: true
