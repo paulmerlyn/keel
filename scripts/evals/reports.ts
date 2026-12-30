@@ -14,6 +14,7 @@ export interface OllamaRunReport {
     contextTokens: number;
     think: boolean;
     seed: number;
+    structuredOutput: boolean;
     promptVersions: { ai1: string; ai2: string };
     temperatures: { ai1: number; ai2: number };
   };
@@ -63,6 +64,7 @@ export function renderMarkdownReport(report: OllamaRunReport): string {
     `- Context tokens: ${report.settings.contextTokens}`,
     `- Thinking: ${report.settings.think ? "enabled" : "disabled"}`,
     `- Seed: ${report.settings.seed}`,
+    `- Structured output schema enforcement: ${report.settings.structuredOutput ? "enabled" : "disabled"}`,
     `- AI-1 prompt / temperature: ${report.settings.promptVersions.ai1} / ${report.settings.temperatures.ai1}`,
     `- AI-2 prompt / temperature: ${report.settings.promptVersions.ai2} / ${report.settings.temperatures.ai2}`,
     "",

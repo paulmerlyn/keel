@@ -4,8 +4,11 @@ import {
   OLLAMA_BASE_URL,
   OLLAMA_SEED,
   OLLAMA_THINK,
+  outputJsonSchema,
   requestOllamaReply,
 } from "../scripts/evals/ollama";
+import { ai1OutputSchema, ai2OutputSchema } from "../scripts/evals/scoring";
+import { z } from "zod";
 import { loadEvaluationCases, type Ai1EvaluationCase } from "../scripts/evals/datasets";
 
 afterEach(() => {
@@ -17,6 +20,13 @@ describe("local Ollama request adapter", () => {
     const prompt = await loadSystemPrompt("ai1");
     expect(prompt).toContain("You are Keel's bucket classifier.");
     expect(prompt).toContain("Return JSON only");
+    expect(prompt).toContain("Required output example:");
+    expect(prompt).toContain('"bucket"');
+    expect(prompt).toContain('"confidence"');
+    expect(prompt).toContain('"evidence"');
+    expect(prompt).toContain('"counterEvidence"');
+    expect(prompt).toContain('"needsReview"');
+    expect(prompt).toContain('"rationale"');
     expect(prompt).not.toContain("## Dummy example input");
   });
 
@@ -28,24 +38,26 @@ describe("local Ollama request adapter", () => {
     );
     vi.stubGlobal("fetch", fetchStub);
 
+    const systemPrompt = await loadSystemPrompt("ai1");
     const reply = await requestOllamaReply(
       "example-local-model:tag",
       "ai1",
       evaluationCase,
-      "Pinned system instructions",
+      systemPrompt,
     );
 
     expect(fetchStub).toHaveBeenCalledOnce();
     expect(fetchStub.mock.calls[0]?.[0]).toBe(`${OLLAMA_BASE_URL}/api/chat`);
     const request = JSON.parse(fetchStub.mock.calls[0]?.[1]?.body as string);
+    expect(request.format).toEqual(z.toJSONSchema(ai1OutputSchema));
+    expect(request.format).not.toBe("json");
     expect(request).toMatchObject({
       model: "example-local-model:tag",
-      format: "json",
       stream: false,
       think: OLLAMA_THINK,
       options: { temperature: 0.2, num_ctx: 32768, seed: OLLAMA_SEED },
       messages: [
-        { role: "system", content: "Pinned system instructions" },
+        { role: "system", content: systemPrompt },
         { role: "user", content: JSON.stringify(evaluationCase.input) },
       ],
     });
@@ -56,5 +68,10 @@ describe("local Ollama request adapter", () => {
     expect(reply.latencyMs).toBeGreaterThanOrEqual(0);
     expect(OLLAMA_THINK).toBe(false);
     expect(OLLAMA_SEED).toBe(42);
+  });
+
+  it("produces Zod-derived JSON Schema objects for both suites", () => {
+    expect(outputJsonSchema("ai1")).toEqual(z.toJSONSchema(ai1OutputSchema));
+    expect(outputJsonSchema("ai2")).toEqual(z.toJSONSchema(ai2OutputSchema));
   });
 });

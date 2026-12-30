@@ -2,7 +2,11 @@ import { readFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { z } from "zod";
 import type { EvaluationCase, EvaluationKind } from "./datasets";
-import type { ModelReply } from "./scoring";
+import {
+  ai1OutputSchema,
+  ai2OutputSchema,
+  type ModelReply,
+} from "./scoring";
 
 const ollamaChatResponseSchema = z.object({
   message: z.object({ content: z.string() }),
@@ -27,18 +31,34 @@ export const TEMPERATURES: Record<EvaluationKind, number> = {
   ai2: 0.3,
 };
 
+export function outputJsonSchema(kind: EvaluationKind): Record<string, unknown> {
+  const schema = kind === "ai1" ? ai1OutputSchema : ai2OutputSchema;
+  return z.toJSONSchema(schema) as unknown as Record<string, unknown>;
+}
+
 export async function loadSystemPrompt(
   kind: EvaluationKind,
   root = process.cwd(),
 ): Promise<string> {
   const fileContents = await readFile(`${root}/${promptFiles[kind]}`, "utf8");
-  const match = fileContents.match(
+  const systemMatch = fileContents.match(
     /## System instructions to send to the model\s+```text\s*([\s\S]*?)```/,
   );
-  if (!match?.[1]) {
+  const requiredOutputMatch = fileContents.match(
+    /## Required output[\s\S]*?```json\s*([\s\S]*?)```/,
+  );
+  if (!systemMatch?.[1]) {
     throw new Error(`Pinned system instructions were not found in ${promptFiles[kind]}.`);
   }
-  return match[1].trim();
+  if (!requiredOutputMatch?.[1]) {
+    throw new Error(`Pinned required-output example was not found in ${promptFiles[kind]}.`);
+  }
+
+  return [
+    systemMatch[1].trim(),
+    "Required output example:",
+    requiredOutputMatch[1].trim(),
+  ].join("\n\n");
 }
 
 export async function requestOllamaReply(
@@ -60,7 +80,7 @@ export async function requestOllamaReply(
           { role: "system", content: systemPrompt },
           { role: "user", content: JSON.stringify(evaluationCase.input) },
         ],
-        format: "json",
+        format: outputJsonSchema(kind),
         stream: false,
         think: OLLAMA_THINK,
         options: {

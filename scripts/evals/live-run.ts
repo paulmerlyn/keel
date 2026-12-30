@@ -69,6 +69,7 @@ export async function runLiveEvaluation(
       contextTokens: CONTEXT_TOKENS,
       think: OLLAMA_THINK,
       seed: OLLAMA_SEED,
+      structuredOutput: true,
       promptVersions: {
         ai1: promptVersionFor("ai1"),
         ai2: promptVersionFor("ai2"),
