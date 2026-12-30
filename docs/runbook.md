@@ -2,11 +2,12 @@
 
 Operational notes for running, checking, backing up, and publishing Keel.
 
-**Status: Phase 0 skeleton.** Keel is not implemented yet. Commands, scripts,
-environment variables, and screens named here are planned behavior unless a
-section explicitly says otherwise. Do not treat a planned command as available
-until the implementation and its tests exist. When a command becomes real,
-update this runbook in the same pull request.
+**Status: repository skeleton only.** The Next.js shell, environment check,
+portfolio-free health endpoint, demo banner, and model-free eval dry-run runner
+are implemented. The full Definition of Ready gate has not passed, and Phase 1
+feature coding has not started. Commands, scripts, environment variables, and
+screens below remain planned unless explicitly marked implemented. Update this
+runbook as planned behavior becomes real.
 
 ## Safety rules that always apply
 
@@ -82,10 +83,40 @@ checks must exist and pass:
 
 If any check cannot run, treat that as a failed check. Do not publish around it.
 
-## Setup placeholders — not yet implemented
+## Implemented skeleton setup and checks
 
-The following are planned setup steps. They are placeholders for Phase 1 and
-Phase 2 implementation, not instructions that work today.
+The repository skeleton requires Node 26 and npm. From the repository root:
+
+```sh
+nvm use
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+The example environment selects `local` deployment with `demo` data. Missing
+or invalid `KEEL_DEPLOYMENT` or `KEEL_DATA_SOURCE` values are rejected, as is
+`non_local` with `real`. `local` with `real` is accepted as configuration, but
+this skeleton contains no real-data code path. The health endpoint returns
+HTTP 503 with the frozen error envelope when configuration is invalid.
+
+Run the available deterministic checks with:
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run eval:dry-run
+```
+
+The eval dry-run validates both committed synthetic JSONL datasets and reports
+case counts by split. It does not call Ollama or a hosted model.
+
+## Planned local and demo setup
+
+The following steps are planned for later implementation and are not available
+in this repository skeleton.
 
 ### Planned local setup
 

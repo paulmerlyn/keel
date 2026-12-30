@@ -12,10 +12,12 @@ Keel is decision support, not financial advice. It never places trades.
 
 ## Status
 
-**Phase 0 documentation reviewed by Paul on December 29, 2026.** Phase 1
-coding has not started. The remaining Definition of Ready items are tracked
-in `docs/README.md`. Commands, setup steps, and screens described in the runbook are
-planned behavior until the implementation exists.
+**Phase 0 documentation reviewed by Paul on December 29, 2026.** The
+repository skeleton and model-free eval dry-run runner are authorized
+Definition of Ready deliverables. Phase 1 feature coding has not started, and
+the full gate has not passed. Remaining gate items are tracked in
+`docs/README.md`; other commands, setup steps, and screens described in the
+runbook remain planned behavior until implemented.
 
 ## Principles
 
@@ -93,6 +95,26 @@ Copilot assisting implementation. Muse provides strategy, documentation,
 evaluation design, and code-base review. The repository documents are the
 shared record, so they are written to be self-contained and Copilot-shareable,
 with dummy data only.
+
+## Repository skeleton commands
+
+The skeleton uses Node 26 and npm. From the repository root, install the
+lockfile dependencies, copy the dummy-safe environment example, and start the
+development server:
+
+```sh
+nvm use
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+The implemented checks are `npm run lint`, `npm run typecheck`, `npm test`,
+`npm run build`, and `npm run eval:dry-run`. The eval command validates the
+committed synthetic AI-1 and AI-2 datasets only; it does not call a model.
+Configuration supports local/demo, local/real, and non-local/demo, but no
+portfolio or real-data path exists in this skeleton. The health endpoint is
+`/api/v1/health` and returns no portfolio data.
 
 ## License
 

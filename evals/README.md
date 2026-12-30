@@ -21,6 +21,12 @@ Rows are split into `dev` and `held_out`. Tune prompts on `dev`; report
 `held_out` for model choice. Changing a label creates a new dataset version;
 do not quietly edit labels to make a model pass.
 
+The current skeleton eval runner validates the frozen v1 filenames, total case
+counts, split counts, and dataset version. When AI-1 or AI-2 labels v2 are
+introduced, update the runner to select expectations by dataset version (and
+support the new version's file/schema as needed). Do not overwrite v1
+expectations or assume v2 has the same counts or splits.
+
 ## Scoring
 
 AI-1: exact expected-bucket agreement, acceptable-bucket agreement,

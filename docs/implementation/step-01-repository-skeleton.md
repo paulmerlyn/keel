@@ -1,6 +1,9 @@
 # Step 1: Repository skeleton and eval runner
 
-Status: ready for Paul to run with Copilot in VS Code, December 29, 2026.
+Status: authorized by Paul on December 29, 2026 as a Definition of Ready
+item. This authorization covers the skeleton and eval runner only; it does
+not declare the full Definition of Ready gate passed and does not authorize
+Phase 1 feature coding.
 This step creates the TypeScript skeleton only. It does not implement bucket
 conformity, CSV import, classification, or any real-data path.
 
@@ -50,12 +53,14 @@ Create this structure, adapting only where Next.js requires it:
 
 Implement only these behaviors:
 1. Environment validation with Zod. KEEL_DEPLOYMENT must be "local" or
-   "nonlocal"; KEEL_DATA_SOURCE must be "real" or "demo". Missing or invalid
-   values fail closed with a plain-English error. nonlocal + real is refused.
-   nonlocal + demo and local + demo are allowed; local + real is allowed by
+   "non_local"; KEEL_DATA_SOURCE must be "real" or "demo". Missing or invalid
+   values fail closed with a plain-English error. non_local + real is refused.
+   non_local + demo and local + demo are allowed; local + real is allowed by
    configuration but no real-data code path exists in this step.
-2. GET /api/v1/health returns JSON with status, deployment, dataSource, and
-   provenance. It must not read portfolio data. Errors use the frozen
+2. GET /api/v1/health follows the frozen OpenAPI Health schema exactly:
+   required status, deployment (local or non_local), dataSource, and
+   checkedAt; optional datasetId and version. Do not invent a separate
+   provenance field. It must not read portfolio data. Errors use the frozen
    ErrorResponse shape from docs/api/openapi.yaml.
 3. The home page shows "Keel", the repository one-liner, and a persistent
    "Demo data" banner when KEEL_DATA_SOURCE=demo. It shows no portfolio
@@ -65,7 +70,7 @@ Implement only these behaviors:
    counts by split, and exit nonzero on malformed data. Add a --dry-run mode
    that needs no model. Do not call Ollama or any hosted model in this step.
 5. npm scripts: dev, build, start, lint, typecheck, test, eval:dry-run.
-6. Tests for environment validation (including nonlocal + real refusal),
+6. Tests for environment validation (including non_local + real refusal),
    health response shape, demo banner logic, and eval dataset loading.
 7. .env.example with dummy values only. Confirm .env, local data, database
    files, imports, backups, and model files remain gitignored.
@@ -86,7 +91,7 @@ the list above, stop and ask me.
 
 - `npm run dev` starts Keel locally; the home page and health endpoint respond.
 - With demo settings, the banner says "Demo data" and no portfolio numbers show.
-- `nonlocal` + `real` configuration is refused before portfolio data can serve.
+- `non_local` + `real` configuration is refused before portfolio data can serve.
 - Lint, typecheck, tests, build, and eval dry-run all pass.
 - Eval dry-run reports 30 AI-1 cases and 20 AI-2 cases with dev/held-out splits.
 - No database file, real import, model download, or portfolio feature exists yet.

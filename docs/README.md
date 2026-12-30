@@ -105,8 +105,11 @@ All items must pass before Phase 1 code begins.
   `sized_with_funding` action cards (A2, revised), bucket-specific watchlist
   lanes (A3, revised), and the 5% single-name cap.
 - [x] Architecture decision records seeded.
-- [ ] Repository skeleton created (TypeScript first; the Python worker is
-  reserved for Phase 2).
+- [x] Repository skeleton created (TypeScript first; the Python worker is
+  reserved for Phase 2). Reviewed December 30, 2026: Node 26, Next.js shell,
+  frozen health endpoint, fail-closed environment check, demo banner, and
+  model-free eval dry-run runner; lint, typecheck, tests, build, and eval
+  dry-run passed.
 - [ ] Privacy guardrails implemented and tested before any real import:
   provenance tags, dummy fixture, `.gitignore` and pre-commit checks,
   build-time gate and artifact scan, runtime startup assertion.

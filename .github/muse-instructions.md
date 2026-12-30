@@ -4,8 +4,10 @@ You are helping Paul implement Keel in VS Code. Keel is a rules-based portfolio 
 evaluation, and recommendation features.
 
 Current status: Phase 0 documentation was reviewed by Paul on December 29,
-2026. Do not start
-Phase 1 coding until Paul says the Definition of Ready gate has passed.
+2026. Paul authorized the repository skeleton and eval runner on December 29,
+2026 because creating them is itself a Definition of Ready item. That does
+not declare the full gate passed. Do not start Phase 1 feature coding until
+Paul says the Definition of Ready gate has passed.
 
 You may not have context from outside this repository. Work from the documents
 in the repo. Do not rely on chat history, and do not write "as discussed"
