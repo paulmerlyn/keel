@@ -163,8 +163,9 @@ npm run eval:run -- --model qwen3.5:9b --split held_out
 ```
 
 The runner calls only `http://localhost:11434`, uses synthetic AI-1/AI-2 cases
-and pinned prompts, and records JSON plus a Markdown summary in the gitignored
-`eval-runs/` directory. Reports include per-case and per-suite latency, schema
+and the pinned v2 prompts (`ai1/v2`, `ai2/v2`). AI-1 uses `ai1-labels-v1`;
+AI-2 uses `ai2-labels-v2` from `ai2-explanation-v2.jsonl`. It records JSON plus
+a Markdown summary in the gitignored `eval-runs/` directory. Reports include per-case and per-suite latency, schema
 validation, and the suite-specific scoring results. A poor model score is a
 measurement, not a harness error. `npm run eval:dry-run` remains model-free and
 only validates the datasets. This tooling does not install or download Ollama

@@ -120,20 +120,25 @@ export interface DatasetSummary {
   datasetVersion: string;
 }
 
-// These file, case, and split expectations are frozen to labels v1. When a v2
-// dataset is introduced, make expectations version-aware instead of reusing
-// these counts or silently changing the v1 contract.
+// Frozen v2 evaluation expectations; AI-1 remains v1 and AI-2 advances to v2.
 const datasetRules: Record<
   EvaluationKind,
-  { filename: string; total: number; splits: DatasetSummary["splits"] }
+  {
+    filename: string;
+    datasetVersion: string;
+    total: number;
+    splits: DatasetSummary["splits"];
+  }
 > = {
   ai1: {
     filename: "ai1-classification-v1.jsonl",
+    datasetVersion: "ai1-labels-v1",
     total: 30,
     splits: { dev: 20, held_out: 10 },
   },
   ai2: {
-    filename: "ai2-explanation-v1.jsonl",
+    filename: "ai2-explanation-v2.jsonl",
+    datasetVersion: "ai2-labels-v2",
     total: 20,
     splits: { dev: 14, held_out: 6 },
   },
@@ -216,6 +221,13 @@ export function parseJsonlDataset(
 
   if (versions.size !== 1) {
     errors.push(`${file}: expected one consistent datasetVersion`);
+  }
+  for (const version of versions) {
+    if (version !== rule.datasetVersion) {
+      errors.push(
+        `${file}: expected datasetVersion ${rule.datasetVersion}, found ${version}`,
+      );
+    }
   }
   if (cases.length !== rule.total) {
     errors.push(`${file}: expected ${rule.total} cases, found ${cases.length}`);

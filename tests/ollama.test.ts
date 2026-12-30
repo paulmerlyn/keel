@@ -5,6 +5,7 @@ import {
   OLLAMA_SEED,
   OLLAMA_THINK,
   outputJsonSchema,
+  promptVersionFor,
   requestOllamaReply,
 } from "../scripts/evals/ollama";
 import { ai1OutputSchema, ai2OutputSchema } from "../scripts/evals/scoring";
@@ -27,7 +28,12 @@ describe("local Ollama request adapter", () => {
     expect(prompt).toContain('"counterEvidence"');
     expect(prompt).toContain('"needsReview"');
     expect(prompt).toContain('"rationale"');
-    expect(prompt).not.toContain("## Dummy example input");
+    expect(prompt).toContain("trailing P/E 25");
+    expect(promptVersionFor("ai1")).toBe("ai1/v2");
+    expect(promptVersionFor("ai2")).toBe("ai2/v2");
+
+    const ai2Prompt = await loadSystemPrompt("ai2");
+    expect(ai2Prompt).toContain("Never derive a number");
   });
 
   it("posts JSON-mode requests only to the local Ollama API", async () => {

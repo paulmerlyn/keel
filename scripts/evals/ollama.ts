@@ -13,13 +13,13 @@ const ollamaChatResponseSchema = z.object({
 });
 
 const promptFiles: Record<EvaluationKind, string> = {
-  ai1: "prompts/ai1-classify/v1.md",
-  ai2: "prompts/ai2-explain-drift/v1.md",
+  ai1: "prompts/ai1-classify/v2.md",
+  ai2: "prompts/ai2-explain-drift/v2.md",
 };
 
 const promptVersions: Record<EvaluationKind, string> = {
-  ai1: "ai1/v1",
-  ai2: "ai2/v1",
+  ai1: "ai1/v2",
+  ai2: "ai2/v2",
 };
 
 export const OLLAMA_BASE_URL = "http://localhost:11434";

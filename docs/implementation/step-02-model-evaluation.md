@@ -44,8 +44,9 @@ Phase 2 retrieval evaluation exists.
   not become a dependency.
 - Synthetic eval data only. No real holdings, balances, weights, account
   labels, or labels derived from them enter prompts, reports, or the repo.
-- Freeze before running: dataset version, prompt versions (`ai1/v1`,
-  `ai2/v1`), temperature (classification 0.2, explanation 0.3 from
+- Freeze before running: dataset version, prompt versions (`ai1/v2`,
+  `ai2/v2` after the December 30, 2026 dev-driven revision below),
+  temperature (classification 0.2, explanation 0.3 from
   `keel.config.yaml`), context budget (32,768 tokens), and scoring rubric.
   Identical inputs and settings for every candidate.
 - Tune nothing on held-out cases. Dev cases may be inspected to debug the
@@ -161,3 +162,16 @@ Run npm run lint, npm run typecheck, npm test, npm run build,
 npm run eval:dry-run, and git diff --check, and report observed results.
 Do not commit or push. End with the AGENTS.md handoff format.
 ```
+
+## Dev-driven revision, December 30, 2026
+
+Fast-pair dev runs under prompt v1 / AI-2 labels v1 found: Qwen 9B called
+all fits-preference cases quality-expensive; both fast models under-flagged
+review; and both derived headroom numbers that were not supplied facts,
+citing invented fact IDs. Before primary or held-out runs, Paul chose a
+trailing P/E ceiling of 25 for fits-preference
+(`classification.fitsPreferenceMaxPe`). Prompt v2 encodes that boundary,
+stronger review flagging, a ban on derived numbers, and citation of supplied
+fact IDs only. AI-2 labels v2 supply `tail_distance_pp` as a fact in every
+case. All candidates re-run dev under v2; held-out runs once per candidate
+under v2. V1 dev reports remain as records and do not count toward choice.

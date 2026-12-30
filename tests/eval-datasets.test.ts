@@ -19,7 +19,7 @@ describe("evaluation dataset loader", () => {
         kind: "ai2",
         total: 20,
         splits: { dev: 14, held_out: 6 },
-        datasetVersion: "ai2-labels-v1",
+        datasetVersion: "ai2-labels-v2",
       }),
     ]);
   });
@@ -43,7 +43,7 @@ describe("evaluation dataset loader", () => {
     );
 
     const ai2Lines = readFileSync(
-      "evals/ai2-explanation-v1.jsonl",
+      "evals/ai2-explanation-v2.jsonl",
       "utf8",
     ).trimEnd().split("\n");
     const malformedAi2 = JSON.parse(ai2Lines[0]!);
