@@ -16,7 +16,7 @@ const commonCaseSchema = z.object({
   split: z.enum(["dev", "held_out"]),
 });
 
-const ai1RowSchema = commonCaseSchema.extend({
+export const ai1RowSchema = commonCaseSchema.extend({
   input: z
     .object({
       ticker: z.string().min(1),
@@ -56,7 +56,7 @@ const ai1RowSchema = commonCaseSchema.extend({
 })
   .strict();
 
-const ai2RowSchema = commonCaseSchema.extend({
+export const ai2RowSchema = commonCaseSchema.extend({
   input: z
     .object({
       snapshotId: z.string().min(1),
@@ -107,7 +107,10 @@ const ai2RowSchema = commonCaseSchema.extend({
   .strict();
 
 export type EvaluationKind = "ai1" | "ai2";
-export type EvaluationCase = z.infer<typeof ai1RowSchema> | z.infer<typeof ai2RowSchema>;
+export type Ai1EvaluationCase = z.infer<typeof ai1RowSchema>;
+export type Ai2EvaluationCase = z.infer<typeof ai2RowSchema>;
+export type EvaluationCase = Ai1EvaluationCase | Ai2EvaluationCase;
+export type EvaluationSplit = "dev" | "held_out" | "all";
 
 export interface DatasetSummary {
   kind: EvaluationKind;
@@ -252,4 +255,16 @@ export async function loadEvaluationDatasets(
     summaries.push(parseJsonlDataset(contents, kind, rule.filename).summary);
   }
   return summaries;
+}
+
+export async function loadEvaluationCases(
+  kind: EvaluationKind,
+  split: EvaluationSplit,
+  root = process.cwd(),
+): Promise<EvaluationCase[]> {
+  const rule = datasetRules[kind];
+  const file = `${root}/evals/${rule.filename}`;
+  const contents = await readFile(file, "utf8");
+  const cases = parseJsonlDataset(contents, kind, rule.filename).cases;
+  return split === "all" ? cases : cases.filter((row) => row.split === split);
 }

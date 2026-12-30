@@ -148,6 +148,7 @@ demo-build/
 demo-artifacts/
 artifact-scan-output/
 guardrail-output/
+eval-runs/
 playwright-report/
 test-results/
 blob-report/

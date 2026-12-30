@@ -152,6 +152,26 @@ temperature, context size, and prompt versions come from configuration. Eval
 scripts call the same API with the same settings so model comparisons are
 reproducible.
 
+### Implemented local evaluation runner
+
+Part A of the candidate-evaluation step is implemented. With Ollama installed
+and running locally, start one candidate at a time and run a split, for example:
+
+```sh
+npm run eval:run -- --model qwen3.5:9b --split dev
+npm run eval:run -- --model qwen3.5:9b --split held_out
+```
+
+The runner calls only `http://localhost:11434`, uses synthetic AI-1/AI-2 cases
+and pinned prompts, and records JSON plus a Markdown summary in the gitignored
+`eval-runs/` directory. Reports include per-case and per-suite latency, schema
+validation, and the suite-specific scoring results. A poor model score is a
+measurement, not a harness error. `npm run eval:dry-run` remains model-free and
+only validates the datasets. This tooling does not install or download Ollama
+models; candidate installation, pulls, and the bake-off remain guided steps for
+Paul, with review and winner selection still required. See [the evaluation
+dataset guide](../evals/README.md) for score details and report naming.
+
 Planned model roles:
 
 - **Fast model:** classification and drift explanation.

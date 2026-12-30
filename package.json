@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval:dry-run": "tsx scripts/evals/run.ts --dry-run"
+    "eval:dry-run": "tsx scripts/evals/run.ts --dry-run",
+    "eval:run": "tsx scripts/evals/run.ts"
   },
   "engines": {
     "node": ">=26 <27"

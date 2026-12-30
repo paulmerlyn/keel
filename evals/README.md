@@ -27,6 +27,30 @@ introduced, update the runner to select expectations by dataset version (and
 support the new version's file/schema as needed). Do not overwrite v1
 expectations or assume v2 has the same counts or splits.
 
+## Running local Ollama evaluations
+
+`npm run eval:dry-run` remains model-free and validates only the dataset files.
+For a live local run, start Ollama yourself and run one candidate at a time:
+
+```sh
+npm run eval:run -- --model qwen3.5:9b --split dev
+npm run eval:run -- --model qwen3.5:9b --split held_out
+```
+
+The live runner sends synthetic case inputs and the pinned `ai1/v1` and
+`ai2/v1` system instructions to `http://localhost:11434` using JSON output,
+temperature 0.2 for AI-1, temperature 0.3 for AI-2, and a 32,768-token context
+setting. `--split` accepts `dev`, `held_out`, or `all`. It does not download or
+start a model. It never calls a hosted provider.
+
+Each run validates the AI-1/AI-2 response schemas and scores the measures
+listed above. A low score is recorded as a result and does not itself make the
+runner exit nonzero; connection, dataset, report, or harness errors do. Per-
+case latency, suite median and total latency, raw output, validation failures,
+metrics, model, split, prompt versions, and frozen settings are recorded in a
+JSON report and a short Markdown summary under `eval-runs/`. That directory is
+gitignored and must remain local. Do not commit run reports.
+
 ## Scoring
 
 AI-1: exact expected-bucket agreement, acceptable-bucket agreement,

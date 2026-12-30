@@ -70,7 +70,11 @@ Requirements:
 2. Add a live mode, for example
    `npm run eval:run -- --model qwen3.5:9b --split dev`, that:
    - sends each case input with the pinned prompt's system instructions to
-     Ollama's local API (`http://localhost:11434`), requesting JSON output;
+     Ollama's local API (`http://localhost:11434`), requesting JSON output
+     with thinking/reasoning traces disabled where the model supports it
+     (observed December 30, 2026: `qwen3.5:9b` otherwise emits a long
+     visible thinking trace before answering, which would break JSON
+     parsing and inflate latency);
    - validates each reply against the AI-1/AI-2 output schema with Zod,
      rejecting invalid output rather than repairing it;
    - scores AI-1: exact expected-bucket agreement, acceptable-bucket
