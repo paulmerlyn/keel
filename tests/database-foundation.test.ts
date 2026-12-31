@@ -1,14 +1,25 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { openKeelDatabase } from "@/db/database";
+import { KeelDatabase, openKeelDatabase } from "@/db/database";
 
 const tempDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
+
+async function makeMigrationsRoot(files: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(path.join(tmpdir(), "keel-migrations-"));
+  tempDirectories.push(root);
+  const directory = path.join(root, "src/db/migrations");
+  await mkdir(directory, { recursive: true });
+  for (const [filename, sql] of Object.entries(files)) {
+    await writeFile(path.join(directory, filename), sql, "utf8");
+  }
+  return root;
+}
 
 describe("SQLite database foundation", () => {
   it("runs the first migration and profile seed once in a temporary database", async () => {
@@ -49,6 +60,85 @@ describe("SQLite database foundation", () => {
     const database = await openKeelDatabase({ filename: ":memory:" });
     await database.migrate();
     await expect(database.migrate()).resolves.toBe(1);
+    database.close();
+  });
+
+  it("prefixes config-audit IDs with demo only for demo databases", async () => {
+    const demo = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const demoAudit = demo.db.prepare("SELECT config_audit_id FROM config_audit").get() as {
+      config_audit_id: string;
+    };
+    expect(demoAudit.config_audit_id.startsWith("aud_demo_")).toBe(true);
+    demo.close();
+
+    const real = await openKeelDatabase({ filename: ":memory:", dataSource: "real" });
+    const realAudit = real.db.prepare("SELECT config_audit_id FROM config_audit").get() as {
+      config_audit_id: string;
+    };
+    expect(realAudit.config_audit_id.startsWith("aud_")).toBe(true);
+    expect(realAudit.config_audit_id.startsWith("aud_demo_")).toBe(false);
+    real.close();
+  });
+});
+
+describe("migration discovery", () => {
+  it("applies numbered migrations in numeric order on a fresh database", async () => {
+    const root = await makeMigrationsRoot({
+      "001_first.sql": "CREATE TABLE alpha (id INTEGER PRIMARY KEY);",
+      "002_second.sql": "CREATE TABLE beta (id INTEGER PRIMARY KEY);",
+    });
+    const database = new KeelDatabase({ filename: ":memory:" });
+
+    await expect(database.migrate(root)).resolves.toBe(2);
+    const applied = database.db.prepare("SELECT version, name FROM schema_migrations ORDER BY version").all();
+    expect(applied).toEqual([
+      { version: 1, name: "001_first" },
+      { version: 2, name: "002_second" },
+    ]);
+    const tables = database.db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('alpha', 'beta') ORDER BY name")
+      .all();
+    expect(tables).toEqual([{ name: "alpha" }, { name: "beta" }]);
+    database.close();
+  });
+
+  it("is idempotent when re-run", async () => {
+    const root = await makeMigrationsRoot({
+      "001_first.sql": "CREATE TABLE alpha (id INTEGER PRIMARY KEY);",
+      "002_second.sql": "CREATE TABLE beta (id INTEGER PRIMARY KEY);",
+    });
+    const database = new KeelDatabase({ filename: ":memory:" });
+
+    await expect(database.migrate(root)).resolves.toBe(2);
+    await expect(database.migrate(root)).resolves.toBe(2);
+    expect(database.db.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get()).toEqual({ count: 2 });
+    database.close();
+  });
+
+  it("refuses an edited shipped migration", async () => {
+    const root = await makeMigrationsRoot({
+      "001_first.sql": "CREATE TABLE alpha (id INTEGER PRIMARY KEY);",
+    });
+    const database = new KeelDatabase({ filename: ":memory:" });
+    await database.migrate(root);
+
+    await writeFile(
+      path.join(root, "src/db/migrations/001_first.sql"),
+      "CREATE TABLE alpha (id INTEGER PRIMARY KEY, extra TEXT);",
+      "utf8",
+    );
+    await expect(database.migrate(root)).rejects.toThrow(/checksum changed/);
+    database.close();
+  });
+
+  it("refuses duplicate migration version numbers", async () => {
+    const root = await makeMigrationsRoot({
+      "001_first.sql": "CREATE TABLE alpha (id INTEGER PRIMARY KEY);",
+      "001_duplicate.sql": "CREATE TABLE gamma (id INTEGER PRIMARY KEY);",
+    });
+    const database = new KeelDatabase({ filename: ":memory:" });
+
+    await expect(database.migrate(root)).rejects.toThrow(/Duplicate migration version 1/);
     database.close();
   });
 });
