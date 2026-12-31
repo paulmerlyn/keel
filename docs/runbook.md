@@ -330,3 +330,22 @@ Local real configuration is allowed for configuration and database startup, but
 this step creates no real portfolio data path or import. Demo configuration
 uses a separate demo database and synthetic fixture. `data/keel.db`,
 `data/keel-demo.db`, WAL sidecars, and backups remain gitignored.
+
+## CSV import — implemented
+
+The import page is at `/import`. Choose a positions CSV, review the preview and
+its warnings, confirm the as-of date and any unmapped account labels, then
+commit. Preview writes nothing to the positions tables; commit writes the
+import, accounts, instruments, and positions in one transaction.
+
+- Demo mode imports only `fixtures/demo/demo-positions.csv`.
+- A real import requires `KEEL_DEPLOYMENT=local`, `KEEL_DATA_SOURCE=real`, and
+  local `KEEL_ACCOUNT_SALT` and `KEEL_DATASET_ID` values. Imports are refused
+  in a non-local deployment.
+- Re-importing an identical file is reported as already imported; nothing is
+  duplicated.
+- Uploaded file contents are never logged. Raw account numbers never leave the
+  parser; only a salted hash is stored.
+- The positions table has no as-of date, so the preview offers the file date
+  only as a labeled guess and the commit refuses without a confirmed date.
+- Cost basis stays null; it is never invented.

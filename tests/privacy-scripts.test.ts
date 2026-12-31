@@ -83,4 +83,74 @@ describe("pre-commit guardrail", () => {
   it("allows ordinary synthetic documentation", () => {
     expect(findPrecommitRejections("docs/example.md", "Example Company A; round demo numbers only.")).toEqual([]);
   });
+
+  it("allows the tracked example env file and synthetic fixture", () => {
+    expect(findPrecommitRejections(".env.example", "KEEL_DEPLOYMENT=local")).toEqual([]);
+    expect(
+      findPrecommitRejections("fixtures/demo/demo-positions.csv", "Account Number,Investment Name"),
+    ).toEqual([]);
+  });
+
+  it("still refuses a real env file and a real export", () => {
+    expect(findPrecommitRejections(".env", "KEEL_DEPLOYMENT=local").map((hit) => hit.reason)).toContain(
+      "protected local-data path",
+    );
+    expect(
+      findPrecommitRejections("exports/positions.csv", "Account Number").map((hit) => hit.reason),
+    ).toContain("protected local-data path");
+  });
+
+  it("still refuses a real export filename mentioned in documentation", () => {
+    expect(
+      findPrecommitRejections("docs/example.md", "See my-export.csv for details.").map((hit) => hit.reason),
+    ).toContain("export filename");
+  });
+
+  it("does not treat ignore globs or the synthetic fixture path as export filenames", () => {
+    expect(findPrecommitRejections(".gitignore", "*.csv\n!fixtures/**/*.csv")).toEqual([]);
+    expect(
+      findPrecommitRejections("docs/example.md", "Demo mode imports only fixtures/demo/demo-positions.csv."),
+    ).toEqual([]);
+  });
+
+  it("rejects an unquoted real-looking salt value in .env.example", () => {
+    const contents = [
+      "KEEL_DEPLOYMENT=local",
+      "KEEL_DATA_SOURCE=demo",
+      "KEEL_ACCOUNT_SALT=9f2c1a7b4e8d3f6a0b5c2d9e1f4a7b3c",
+    ].join("\n");
+    expect(findPrecommitRejections(".env.example", contents).map((hit) => hit.reason)).toContain(
+      "secret-like pattern",
+    );
+  });
+
+  it("rejects generic sensitive assignments with real values", () => {
+    for (const line of [
+      "MY_SALT=abc123def456",
+      "APP_SECRET=s3cr3tvalue",
+      "GITHUB_TOKEN=ghp_abcdef123456",
+      "DB_PASSWORD=hunter2hunter2",
+    ]) {
+      expect(findPrecommitRejections("docs/example.md", line).map((hit) => hit.reason)).toContain(
+        "secret-like pattern",
+      );
+    }
+  });
+
+  it("allows the current commented-out .env.example", () => {
+    const contents = [
+      "# Dummy-safe local configuration for development.",
+      "KEEL_DEPLOYMENT=local",
+      "KEEL_DATA_SOURCE=demo",
+      "# KEEL_ACCOUNT_SALT=replace-with-your-own-local-salt",
+      "# KEEL_DATASET_ID=replace-with-your-local-dataset-id",
+    ].join("\n");
+    expect(findPrecommitRejections(".env.example", contents)).toEqual([]);
+  });
+
+  it("allows empty assignments and placeholder values", () => {
+    expect(findPrecommitRejections(".env.example", "KEEL_ACCOUNT_SALT=")).toEqual([]);
+    expect(findPrecommitRejections(".env.example", "KEEL_ACCOUNT_SALT=replace-with-your-own-local-salt")).toEqual([]);
+    expect(findPrecommitRejections(".env.example", "KEEL_ACCOUNT_SALT=changeme")).toEqual([]);
+  });
 });

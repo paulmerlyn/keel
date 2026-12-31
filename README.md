@@ -153,6 +153,24 @@ local `.env` configuration and seeds profile v1 into the active database; demo
 configuration uses `data/keel-demo.db` and synthetic fixture provenance.
 Both database files and local backups remain gitignored.
 
+## CSV import with preview
+
+Step 5 adds a Vanguard positions CSV importer: a pure parser, a preview-then-
+commit flow, the frozen `/api/v1/imports` endpoints, and a minimal import page
+at `/import`. Conformity scoring and the dashboard are Step 6.
+
+The export holds two tables in one file. Keel imports positions only and stops
+at the transaction-history header, reporting that history was present but
+ignored. The positions table carries no as-of date and no account label or
+type, so the preview asks for both and the commit refuses rather than guessing.
+Account numbers are hashed with a local salt; raw numbers are never stored,
+logged, or returned.
+
+Demo mode imports only the synthetic fixture `fixtures/demo/demo-positions.csv`.
+A real import requires `KEEL_DEPLOYMENT=local`, `KEEL_DATA_SOURCE=real`, and a
+local `KEEL_ACCOUNT_SALT` and `KEEL_DATASET_ID`. Imports are refused in a
+non-local deployment.
+
 ## License
 
 No license has been chosen yet. Do not assume the code or documentation may be

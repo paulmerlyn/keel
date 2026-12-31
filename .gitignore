@@ -79,18 +79,20 @@ dist/
 .ipynb_checkpoints/
 notebooks/.ipynb_checkpoints/
 
-# Local data: database, imports, snapshots, backups, caches
+# Local data: database, imports, snapshots, backups, caches.
+# Anchored to the repository root so source paths such as
+# src/app/api/v1/imports/ are not swallowed by these rules.
 data/*
 !data/.gitkeep
-imports/
-raw-imports/
-exports/
-snapshots/
-backups/
-cache/
-.cache/
-tmp/
-temp/
+/imports/
+/raw-imports/
+/exports/
+/snapshots/
+/backups/
+/cache/
+/.cache/
+/tmp/
+/temp/
 *.db
 *.db-shm
 *.db-wal

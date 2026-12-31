@@ -1,0 +1,11 @@
+Account Number,Investment Name,Symbol,Shares,Share Price,Total Value,
+DEMO-0001,Example Company A,EXA,100,120.0000,12000.00,
+DEMO-0001,Example Company B,EXB,50.5,80.2500,4052.63,
+DEMO-0001,Example Money Market,EXMM,1000,1.0000,1000.00,
+DEMO-0001,Example Zero Holding,EXZ,0,0.0000,0.00,
+
+DEMO-0002,Example Company A,EXA,25,120.0000,3000.00,
+DEMO-0002,Example Diversifier,EXD,200,45.5000,9100.00,
+
+Trade Date,Settlement Date,Transaction Type,Investment Name,Symbol,Shares,Share Price,Total Value
+01/02/2027,01/03/2027,Buy,Example Company A,EXA,10,120.0000,1200.00

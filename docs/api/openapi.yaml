@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Keel API
-  version: 1.0.0
+  version: 1.1.0
   summary: Local-first portfolio policy and earnings-analysis API.
   x-keel-contract-status: frozen
   x-keel-frozen-on: '2026-12-29'
+  x-keel-revised-on: '2026-12-31'
+  x-keel-revision: '1.1.0 import as-of/account-mapping fields; see docs/adr/0007-import-contract-revision.md'
   x-keel-frozen-scope: Phase 1 endpoints and the ErrorResponse shape
   description: |
     Frozen Phase 1 contract, agreed by Paul on December 29, 2026. The freeze
@@ -83,6 +85,19 @@ paths:
                 source:
                   $ref: '#/components/schemas/ProvenanceSource'
                   description: Defaults to the configured local source; non-local deployments accept only `demo`.
+                asOf:
+                  type: string
+                  format: date
+                  description: |
+                    User-confirmed as-of date for the positions. The export
+                    carries no as-of date; omit to receive a labeled guess
+                    in the preview, never a silent assumption.
+                accountMappings:
+                  type: string
+                  description: |
+                    JSON-encoded array of account mappings keyed by the
+                    opaque accountRef from a prior preview (never a raw
+                    account number): [{accountRef, label, accountType}].
             encoding:
               file:
                 contentType: text/csv
@@ -98,7 +113,15 @@ paths:
                 status: preview
                 asOf: '2027-01-15'
                 provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
-                accounts: [demo_taxable, demo_retirement]
+                accounts:
+                  - accountRef: acctref_demo_1
+                    label: demo_taxable
+                    accountType: taxable
+                    needsMapping: false
+                  - accountRef: acctref_demo_2
+                    label: null
+                    accountType: null
+                    needsMapping: true
                 diff:
                   new: [DEMO]
                   changed: [ACME]
@@ -137,7 +160,21 @@ paths:
                   type: boolean
                   const: true
                   description: Must be true; this is the human approval gate.
-            example: { confirm: true }
+                asOf:
+                  type: string
+                  format: date
+                  description: |
+                    Required when the preview left asOf unconfirmed.
+                    Commit refuses rather than guessing a date.
+                accountMappings:
+                  type: array
+                  description: |
+                    Required for every preview account with needsMapping
+                    true. Keyed by opaque accountRef, never raw account
+                    numbers.
+                  items:
+                    $ref: '#/components/schemas/AccountMapping'
+            example: { confirm: true, asOf: '2027-01-15' }
       responses:
         '200':
           description: Import committed.
@@ -1152,17 +1189,38 @@ components:
         row: { type: [integer, 'null'], minimum: 1 }
         code: { type: string }
         message: { type: string }
+    AccountMapping:
+      type: object
+      required: [accountRef, label, accountType]
+      properties:
+        accountRef:
+          type: string
+          description: Opaque reference from the preview; never a raw account number.
+        label: { type: string, minLength: 1 }
+        accountType: { type: string, minLength: 1 }
+    ImportPreviewAccount:
+      type: object
+      required: [accountRef, label, accountType, needsMapping]
+      properties:
+        accountRef: { type: string }
+        label: { type: [string, 'null'] }
+        accountType: { type: [string, 'null'] }
+        needsMapping: { type: boolean }
     ImportPreview:
       type: object
       required: [importId, status, asOf, provenance, accounts, diff, warnings, createdAt]
       properties:
         importId: { type: string }
         status: { type: string, enum: [preview, committed, rejected] }
-        asOf: { type: string, format: date }
+        asOf: { type: [string, 'null'], format: date }
+        asOfGuess:
+          type: [string, 'null']
+          format: date
+          description: Labeled guess from the file date; null once asOf is confirmed.
         provenance: { $ref: '#/components/schemas/Provenance' }
         accounts:
           type: array
-          items: { type: string }
+          items: { $ref: '#/components/schemas/ImportPreviewAccount' }
         diff:
           type: object
           required: [new, changed, closed, unchangedCount]
@@ -1181,7 +1239,11 @@ components:
       properties:
         importId: { type: string }
         status: { type: string, const: committed }
-        snapshotId: { type: string }
+        snapshotId:
+          type: [string, 'null']
+          description: |
+            Null until the conformity slice (Step 6) creates snapshots;
+            import commit alone does not fabricate one.
         datasetId: { type: string }
         provenance: { $ref: '#/components/schemas/Provenance' }
         asOf: { type: string, format: date }
