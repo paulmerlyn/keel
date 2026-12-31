@@ -209,9 +209,9 @@ watchlist:
 # optional learning sandbox with no Keel dependency.
 ai:
   model:                 # installed Ollama model names, per AI point
-    primary: "TBD-by-evals-primary-27b-31b-class"
-    fast: "TBD-by-evals-fast-9b-12b-class"
-    embedder: "TBD-by-evals-embedder"
+    primary: "gemma4:31b"  # chosen Dec 30, 2026 bake-off
+    fast: "qwen3.5:9b"  # chosen Dec 30, 2026 bake-off
+    embedder: "TBD-by-evals-embedder"  # deferred to Phase 2 retrieval evals
   temperature:           # ratio, range 0-1; low = less random
     classification: 0.2
     explanation: 0.3

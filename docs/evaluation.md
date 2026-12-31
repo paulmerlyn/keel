@@ -254,3 +254,24 @@ These are intentionally not settled by this document:
    runner; default is local only.
 4. Decide how long eval reports and local real-derived labels are retained.
 5. Choose final primary/fast/embedding models after the sequential bake-off.
+
+## 10. Model choice record, December 30, 2026
+
+Sequential bake-off on Paul's M1 Max under prompt v2, AI-1 labels v1,
+AI-2 labels v2, structured outputs, thinking disabled, seed 42.
+Held-out results (10 AI-1 + 6 AI-2 cases each):
+
+| Model | AI-1 exact | AI-1 acceptable | Review flags | AI-2 number fidelity | Median latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| qwen3.5:9b | 90% | 100% | 50% | 5/6 | 8-10s |
+| gemma4:12b | 80% | 100% | 70% | 5/6 | 9-12s |
+| qwen3.8:27b | 80% | 100% | 70% | 4/6 | 22-23s |
+| gemma4:31b | 90% | 100% | 80% | 5/6 | 24-26s |
+
+Paul chose **fast `qwen3.5:9b`** (best fast classification on dev and
+held-out; weak review flagging is covered by deterministic review forcing)
+and **primary `gemma4:31b`** (best overall held-out profile; Gemma's
+explanation-fidelity edge held at both sizes on dev). Primary choice is
+provisional for Phase 2: scorecard extraction is not covered by AI-1/AI-2
+suites, so re-run a bake-off with extraction cases before Phase 2 relies
+on it. Embedding model deferred to Phase 2 retrieval evaluation.

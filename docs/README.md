@@ -100,7 +100,7 @@ All items must pass before Phase 1 code begins.
 - [x] AI-1 and AI-2 contracts defined.
 - [x] AI-1/AI-2 evaluation labels defined (December 29, 2026; synthetic
   datasets in `evals/`).
-- [ ] Candidate models evaluated and winners configured (A4).
+- [x] Candidate models evaluated and winners configured (A4, December 30, 2026: fast `qwen3.5:9b`, primary `gemma4:31b`; embedder deferred to Phase 2 retrieval evaluation).
 - [x] Parameter registry reviewed by Paul; initial values chosen, including
   `sized_with_funding` action cards (A2, revised), bucket-specific watchlist
   lanes (A3, revised), and the 5% single-name cap.
