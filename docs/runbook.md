@@ -108,10 +108,16 @@ npm run typecheck
 npm test
 npm run build
 npm run eval:dry-run
+npm run guardrails:check
+npm run guardrails:scan -- .next
+npm run guardrails:precommit
 ```
 
-The eval dry-run validates both committed synthetic JSONL datasets and reports
-case counts by split. It does not call Ollama or a hosted model.
+The deployment check is the build-time gate. The artifact scan checks the
+built output; run it after `npm run build`. The pre-commit script inspects
+staged files only. It does not install hooks and must be wired explicitly if
+Paul wants an automatic commit check. All guardrail scripts are synthetic/demo
+only and fail closed.
 
 ## Planned local and demo setup
 

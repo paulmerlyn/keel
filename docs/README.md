@@ -110,9 +110,10 @@ All items must pass before Phase 1 code begins.
   frozen health endpoint, fail-closed environment check, demo banner, and
   model-free eval dry-run runner; lint, typecheck, tests, build, and eval
   dry-run passed.
-- [ ] Privacy guardrails implemented and tested before any real import:
-  provenance tags, dummy fixture, `.gitignore` and pre-commit checks,
-  build-time gate and artifact scan, runtime startup assertion.
+- [x] Privacy guardrails implemented and tested before any real import
+  (reviewed December 30, 2026): provenance tags, dummy fixture,
+  `.gitignore` and pre-commit checks, build-time gate and artifact scan,
+  runtime startup assertion.
 
 ## Keeping documents current
 

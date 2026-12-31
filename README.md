@@ -71,6 +71,27 @@ round numbers and a persistent "Demo data" banner. Non-local deployments with
 non-demo data must fail closed at build time, in artifact scanning, and at
 startup. Tests, fixtures, prompts, screenshots, and examples use dummy data only.
 
+## Privacy guardrail commands
+
+The following local checks implement the defense-in-depth guardrails and may
+be run before a build or commit:
+
+```sh
+npm run guardrails:check
+npm run guardrails:scan -- .next
+npm run guardrails:precommit
+```
+
+`guardrails:check` refuses missing, invalid, or non-local/real configuration.
+`guardrails:scan` fails on synthetic-canary hits for non-demo dataset IDs,
+account-number-like patterns, export filenames, or secret-like strings.
+`guardrails:precommit` rejects staged protected local-data paths and
+secret-like patterns; it does not install a Git hook automatically.
+
+These checks do not publish or deploy the demo. The privacy guardrail item is
+implemented and tested but remains for Paul and Muse review; it is not a
+finished Definition of Ready gate by itself.
+
 ## Documentation
 
 Start with the [documentation index](docs/README.md), which links the full

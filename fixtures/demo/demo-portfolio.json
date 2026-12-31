@@ -1,0 +1,31 @@
+{
+  "provenance": {
+    "source": "demo",
+    "datasetId": "demo-portfolio",
+    "datasetVersion": "1"
+  },
+  "name": "Example Demo Portfolio",
+  "accounts": [
+    {
+      "name": "Example Account A",
+      "positions": [
+        {
+          "name": "Example Company A",
+          "weightPct": 20
+        },
+        {
+          "name": "Example Company B",
+          "weightPct": 15
+        },
+        {
+          "name": "Example Diversifier",
+          "weightPct": 25
+        },
+        {
+          "name": "Example Cash",
+          "weightPct": 40
+        }
+      ]
+    }
+  ]
+}

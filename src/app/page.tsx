@@ -3,6 +3,11 @@ import {
   getEnvironment,
   type KeelEnvironment,
 } from "@/config/environment";
+import { loadDemoPortfolioFixture } from "@/guardrails/demo-fixture";
+import {
+  assertStartupSafe,
+  StartupGuardrailError,
+} from "@/guardrails/startup";
 import { DemoBanner } from "./demo-banner";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +41,41 @@ export default function Home() {
           <p className="mt-3 leading-7 text-[#52615b]">
             Set valid KEEL_DEPLOYMENT and KEEL_DATA_SOURCE values, then reload
             Keel. Non-local deployments must use demo data.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  try {
+    assertStartupSafe(environment, loadDemoPortfolioFixture().provenance);
+  } catch (error) {
+    if (!(error instanceof StartupGuardrailError)) {
+      throw error;
+    }
+
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f6f7f4] px-6 py-16">
+        <section
+          aria-labelledby="guardrail-error-title"
+          className="w-full max-w-xl rounded-2xl border border-red-300 bg-white p-8 shadow-sm sm:p-10"
+          role="alert"
+        >
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-red-800">
+            Guardrail check failed
+          </p>
+          <h1
+            className="mt-3 text-3xl font-semibold tracking-tight text-[#17231f]"
+            id="guardrail-error-title"
+          >
+            Unsafe startup configuration
+          </h1>
+          <p className="mt-4 leading-7 text-[#52615b]">
+            {error.message}
+          </p>
+          <p className="mt-3 leading-7 text-[#52615b]">
+            Please review the configuration and ensure all guardrail conditions
+            are met.
           </p>
         </section>
       </main>

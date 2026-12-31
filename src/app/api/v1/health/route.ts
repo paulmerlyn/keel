@@ -1,5 +1,7 @@
 import { EnvironmentConfigurationError, getEnvironment } from "@/config/environment";
 import { isSafeDeployment } from "@/guardrails/deployment";
+import { loadDemoPortfolioFixture } from "@/guardrails/demo-fixture";
+import { assertStartupSafe, StartupGuardrailError } from "@/guardrails/startup";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,8 @@ export async function GET(): Promise<Response> {
       );
     }
 
+    assertStartupSafe(environment, loadDemoPortfolioFixture().provenance);
+
     return Response.json({
       status: "ok",
       deployment: environment.KEEL_DEPLOYMENT,
@@ -21,6 +25,8 @@ export async function GET(): Promise<Response> {
   } catch (error) {
     const message =
       error instanceof EnvironmentConfigurationError
+        ? error.message
+        : error instanceof StartupGuardrailError
         ? error.message
         : "Keel configuration could not be validated; the service is unavailable.";
     return configurationError(message);

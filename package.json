@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval:dry-run": "tsx scripts/evals/run.ts --dry-run",
-    "eval:run": "tsx scripts/evals/run.ts"
+    "eval:run": "tsx scripts/evals/run.ts",
+    "guardrails:check": "tsx scripts/guardrails/check-deployment.ts",
+    "guardrails:scan": "tsx scripts/guardrails/artifact-scan.ts",
+    "guardrails:precommit": "tsx scripts/guardrails/precommit.ts",
+    "guardrails:runtime": "tsx scripts/guardrails/simulate-runtime.ts"
   },
   "engines": {
     "node": ">=26 <27"
