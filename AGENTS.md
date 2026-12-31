@@ -11,11 +11,12 @@ checks a portfolio against policy buckets and caps, explains drift, tests
 whether earnings look durable, runs stress tests, prepares sized, funded action
 cards with suggested dollar amounts and funding sources, and screens bucket-specific watchlist lanes, each with its own gates and quota.
 
-Current status: Phase 0 documentation was reviewed by Paul on December 29,
-2026. Paul authorized the repository skeleton and eval runner on December 29,
-2026 because creating them is itself a Definition of Ready item. That does
-not declare the full gate passed. Do not start Phase 1 feature coding until
-Paul says the Definition of Ready gate has passed.
+Current status: Paul declared the Definition of Ready gate passed on
+December 30, 2026, after model evaluation (fast qwen3.5:9b, primary
+gemma4:31b) and privacy-guardrail implementation and review. Phase 1
+coding is authorized step by step; each step document in
+docs/implementation/ defines its scope, and work beyond the current step
+needs Paul's approval.
 
 ## Read first
 

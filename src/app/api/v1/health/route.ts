@@ -2,6 +2,7 @@ import { EnvironmentConfigurationError, getEnvironment } from "@/config/environm
 import { isSafeDeployment } from "@/guardrails/deployment";
 import { loadDemoPortfolioFixture } from "@/guardrails/demo-fixture";
 import { assertStartupSafe, StartupGuardrailError } from "@/guardrails/startup";
+import { openKeelDatabase } from "@/db/database";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export async function GET(): Promise<Response> {
     }
 
     assertStartupSafe(environment, loadDemoPortfolioFixture().provenance);
+    const database = await openKeelDatabase({ dataSource: environment.KEEL_DATA_SOURCE });
+    database.close();
 
     return Response.json({
       status: "ok",

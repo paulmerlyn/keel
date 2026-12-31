@@ -12,6 +12,8 @@
     "test": "vitest run",
     "eval:dry-run": "tsx scripts/evals/run.ts --dry-run",
     "eval:run": "tsx scripts/evals/run.ts",
+    "db:migrate": "tsx scripts/db/migrate.ts",
+    "db:seed": "tsx scripts/db/seed.ts",
     "guardrails:check": "tsx scripts/guardrails/check-deployment.ts",
     "guardrails:scan": "tsx scripts/guardrails/artifact-scan.ts",
     "guardrails:precommit": "tsx scripts/guardrails/precommit.ts",
@@ -24,6 +26,7 @@
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

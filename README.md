@@ -137,6 +137,22 @@ Configuration supports local/demo, local/real, and non-local/demo, but no
 portfolio or real-data path exists in this skeleton. The health endpoint is
 `/api/v1/health` and returns no portfolio data.
 
+## Configuration and database foundation
+
+Step 4 provides the parameter registry, validated seed-config loading, and a
+persistent local SQLite migration foundation. It does not provide CSV import,
+conformity scoring, or portfolio UI behavior.
+
+```sh
+npm run db:migrate
+npm run db:seed
+```
+
+`db:migrate` applies numbered migrations to `data/keel.db`. `db:seed` loads the
+local `.env` configuration and seeds profile v1 into the active database; demo
+configuration uses `data/keel-demo.db` and synthetic fixture provenance.
+Both database files and local backups remain gitignored.
+
 ## License
 
 No license has been chosen yet. Do not assume the code or documentation may be

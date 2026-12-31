@@ -314,3 +314,19 @@ When in doubt, treat suspected real data as real data until Paul reviews it.
 - Before merging: run tests, type checks, guardrail checks, and documentation
   updates in the same pull request.
 - Periodically: restore a backup into a scratch path and verify it.
+
+## Configuration and SQLite foundation — implemented
+
+The configuration seed is loaded from `keel.config.yaml`, checked against the
+code parameter registry, and cross-validated. The SQLite foundation uses
+`node:sqlite`, numbered migrations, WAL mode, and foreign-key enforcement.
+
+```sh
+npm run db:migrate
+npm run db:seed
+```
+
+Local real configuration is allowed for configuration and database startup, but
+this step creates no real portfolio data path or import. Demo configuration
+uses a separate demo database and synthetic fixture. `data/keel.db`,
+`data/keel-demo.db`, WAL sidecars, and backups remain gitignored.

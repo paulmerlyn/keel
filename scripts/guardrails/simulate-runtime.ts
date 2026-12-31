@@ -2,6 +2,12 @@ import { EnvironmentConfigurationError, parseEnvironment } from "../../src/confi
 import { assertStartupSafe, StartupGuardrailError } from "../../src/guardrails/startup.js";
 
 try {
+  process.loadEnvFile(".env");
+} catch {
+  // Missing .env is handled by Zod validation below.
+}
+
+try {
   const environment = parseEnvironment(process.env);
   assertStartupSafe(environment, {
     source: "demo",

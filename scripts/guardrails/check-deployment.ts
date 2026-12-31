@@ -3,6 +3,12 @@ import {
   parseEnvironment,
 } from "../../src/config/environment.js";
 
+try {
+  process.loadEnvFile(".env");
+} catch {
+  // Missing .env is handled by Zod; CI/CD can pass values directly.
+}
+
 export function checkDeployment(
   values: Record<string, string | undefined> = process.env,
 ): { ok: true } | { ok: false; message: string } {
