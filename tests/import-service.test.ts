@@ -180,4 +180,81 @@ describe("import preview and commit", () => {
     ).rejects.toBeInstanceOf(ImportServiceError);
     database.close();
   });
+
+  it("never stores a raw or masked account number in the database", async () => {
+    const root = await makeRoot();
+    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const preview = await previewImport(database, {
+      csvText: CSV,
+      fileName: "demo-positions.csv",
+      source: "demo",
+      salt: SALT,
+      root,
+    });
+    await commitImport(database, {
+      importId: preview.importId,
+      asOf: "2027-01-15",
+      accountMappings: preview.accounts.map((account, index) => ({
+        accountRef: account.accountRef,
+        label: `demo_account_${index + 1}`,
+        accountType: "taxable",
+      })),
+      salt: SALT,
+      root,
+    });
+
+    const tables = database.db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all() as Array<{ name: string }>;
+    const dump = tables
+      .map((table) => JSON.stringify(database.db.prepare(`SELECT * FROM ${table.name}`).all()))
+      .join("\n");
+
+    expect(dump).not.toContain("DEMO-0001");
+    expect(dump).not.toContain("DEMO-0002");
+    expect(dump).not.toContain("••••0001");
+    expect(dump).not.toContain("••••0002");
+    database.close();
+  });
+
+  it("never logs a raw or masked account number during preview and commit", async () => {
+    const root = await makeRoot();
+    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const captured: string[] = [];
+    const originalLog = console.log;
+    const originalError = console.error;
+    const originalWarn = console.warn;
+    console.log = (...args: unknown[]) => captured.push(args.map(String).join(" "));
+    console.error = (...args: unknown[]) => captured.push(args.map(String).join(" "));
+    console.warn = (...args: unknown[]) => captured.push(args.map(String).join(" "));
+    try {
+      const preview = await previewImport(database, {
+        csvText: CSV,
+        fileName: "demo-positions.csv",
+        source: "demo",
+        salt: SALT,
+        root,
+      });
+      await commitImport(database, {
+        importId: preview.importId,
+        asOf: "2027-01-15",
+        accountMappings: preview.accounts.map((account, index) => ({
+          accountRef: account.accountRef,
+          label: `demo_account_${index + 1}`,
+          accountType: "taxable",
+        })),
+        salt: SALT,
+        root,
+      });
+    } finally {
+      console.log = originalLog;
+      console.error = originalError;
+      console.warn = originalWarn;
+    }
+
+    const logged = captured.join("\n");
+    expect(logged).not.toContain("DEMO-0001");
+    expect(logged).not.toContain("••••0001");
+    database.close();
+  });
 });

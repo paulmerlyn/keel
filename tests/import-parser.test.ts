@@ -88,6 +88,36 @@ describe("positions CSV parser", () => {
     expect(parsed.accounts.every((account) => account.accountRef.startsWith("acctref_"))).toBe(true);
   });
 
+  it("masks each account number to its last four characters", () => {
+    const parsed = parsePositionsCsv(TWO_TABLE_CSV, { salt: SALT, source: "demo" });
+    expect(parsed.accounts.map((account) => account.maskedAccountNumber).sort()).toEqual([
+      "••••0001",
+      "••••0002",
+    ]);
+  });
+
+  it("computes per-account position count, total value, and top symbols", () => {
+    const parsed = parsePositionsCsv(TWO_TABLE_CSV, { salt: SALT, source: "demo" });
+    const first = parsed.accounts.find((account) => account.maskedAccountNumber === "••••0001");
+    expect(first?.positionCount).toBe(3);
+    expect(first?.totalValueUsdCents).toBe(1_200_000 + 405_263 + 100_000);
+    expect(first?.topSymbols).toEqual(["EXA", "EXB", "EXMM"]);
+  });
+
+  it("caps top symbols at five, largest first", () => {
+    const rows = [
+      "Account Number,Investment Name,Symbol,Shares,Share Price,Total Value,",
+      "DEMO-0001,Example A,AAA,1,1.0000,100.00,",
+      "DEMO-0001,Example B,BBB,1,1.0000,500.00,",
+      "DEMO-0001,Example C,CCC,1,1.0000,300.00,",
+      "DEMO-0001,Example D,DDD,1,1.0000,700.00,",
+      "DEMO-0001,Example E,EEE,1,1.0000,200.00,",
+      "DEMO-0001,Example F,FFF,1,1.0000,900.00,",
+    ].join("\n");
+    const parsed = parsePositionsCsv(rows, { salt: SALT, source: "demo" });
+    expect(parsed.accounts[0].topSymbols).toEqual(["FFF", "DDD", "BBB", "CCC", "EEE"]);
+  });
+
   it("refuses a file without the positions header", () => {
     expect(() => parsePositionsCsv("Trade Date,Settlement Date\n01/02/2027,01/03/2027", { salt: SALT })).toThrow(
       ImportParseError,

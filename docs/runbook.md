@@ -345,7 +345,11 @@ import, accounts, instruments, and positions in one transaction.
 - Re-importing an identical file is reported as already imported; nothing is
   duplicated.
 - Uploaded file contents are never logged. Raw account numbers never leave the
-  parser; only a salted hash is stored.
+  parser; only a salted hash is stored. The preview shows each account masked
+  to its last four characters (for example `••••1234`) so you can recognize
+  which account you are labeling; the masked value is never stored or logged.
+- Account type is chosen from a dropdown (Rollover IRA, SEP IRA, Roth IRA,
+  Traditional IRA, Taxable, Other) rather than free text.
 - The positions table has no as-of date, so the preview offers the file date
   only as a labeled guess and the commit refuses without a confirmed date.
 - Cost basis stays null; it is never invented.

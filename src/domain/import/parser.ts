@@ -30,7 +30,14 @@ export interface ParsedPosition {
 export interface ParsedAccount {
   accountRef: string;
   sourceRefHash: string;
+  /**
+   * Last four characters of the account number, for example `••••1234`.
+   * Returned only in the local preview response; never stored or logged.
+   */
+  maskedAccountNumber: string;
   positionCount: number;
+  totalValueUsdCents: number;
+  topSymbols: string[];
 }
 
 export interface ParsedImport {
@@ -164,6 +171,16 @@ export function accountRefFor(
   return { accountRef: `acctref_${marker}${digest.slice(0, 16)}`, sourceRefHash: digest };
 }
 
+/**
+ * Mask an account number to its last four characters, for example `••••1234`.
+ * Used only for local preview recognition; never persisted or logged.
+ */
+export function maskAccountNumber(accountNumber: string): string {
+  const trimmed = accountNumber.trim();
+  const lastFour = trimmed.slice(-4);
+  return `••••${lastFour}`;
+}
+
 export function parsePositionsCsv(text: string, options: ParseOptions): ParsedImport {
   const source = options.source ?? "real";
   const cleaned = text.replace(/^\uFEFF/, "");
@@ -272,8 +289,16 @@ export function parsePositionsCsv(text: string, options: ParseOptions): ParsedIm
     const existing = accounts.get(accountRef);
     if (existing) {
       existing.positionCount += 1;
+      existing.totalValueUsdCents += marketValueUsdCents;
     } else {
-      accounts.set(accountRef, { accountRef, sourceRefHash, positionCount: 1 });
+      accounts.set(accountRef, {
+        accountRef,
+        sourceRefHash,
+        maskedAccountNumber: maskAccountNumber(accountNumber),
+        positionCount: 1,
+        totalValueUsdCents: marketValueUsdCents,
+        topSymbols: [],
+      });
     }
 
     positions.push({
@@ -297,6 +322,28 @@ export function parsePositionsCsv(text: string, options: ParseOptions): ParsedIm
     (sum, position) => sum + position.marketValueUsdCents,
     0,
   );
+
+  // Largest holdings per account, as a recognition cross-check.
+  const symbolValuesByAccount = new Map<string, Map<string, number>>();
+  for (const position of positions) {
+    let bySymbol = symbolValuesByAccount.get(position.accountRef);
+    if (!bySymbol) {
+      bySymbol = new Map<string, number>();
+      symbolValuesByAccount.set(position.accountRef, bySymbol);
+    }
+    bySymbol.set(
+      position.ticker,
+      (bySymbol.get(position.ticker) ?? 0) + position.marketValueUsdCents,
+    );
+  }
+  for (const account of accounts.values()) {
+    const bySymbol = symbolValuesByAccount.get(account.accountRef);
+    if (!bySymbol) continue;
+    account.topSymbols = [...bySymbol.entries()]
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+      .slice(0, 5)
+      .map(([ticker]) => ticker);
+  }
 
   return {
     accounts: [...accounts.values()],

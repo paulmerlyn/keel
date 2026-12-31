@@ -7,6 +7,10 @@ interface PreviewAccount {
   label: string | null;
   accountType: string | null;
   needsMapping: boolean;
+  maskedAccountNumber: string;
+  positionCount: number;
+  totalValueUsdCents: number;
+  topSymbols: string[];
 }
 
 interface PreviewWarning {
@@ -24,7 +28,25 @@ interface Preview {
   accounts: PreviewAccount[];
   diff: { new: string[]; changed: string[]; closed: string[]; unchangedCount: number };
   warnings: PreviewWarning[];
+  positionCount: number;
+  totalValueUsdCents: number;
   createdAt: string;
+}
+
+const ACCOUNT_TYPES = [
+  { value: "rollover_ira", label: "Rollover IRA" },
+  { value: "sep_ira", label: "SEP IRA" },
+  { value: "roth_ira", label: "Roth IRA" },
+  { value: "traditional_ira", label: "Traditional IRA" },
+  { value: "taxable", label: "Taxable" },
+  { value: "other", label: "Other" },
+];
+
+function formatUsd(cents: number): string {
+  return (cents / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
 }
 
 interface CommitResult {
@@ -146,6 +168,9 @@ export default function ImportPage() {
                 Provenance: {preview.provenance.source} / {preview.provenance.datasetId} v
                 {preview.provenance.datasetVersion}
               </p>
+              <p className="mt-2 text-sm text-[#17231f]">
+                {preview.positionCount} positions · {formatUsd(preview.totalValueUsdCents)} total
+              </p>
 
               <label className="mt-4 block text-sm font-medium text-[#17231f]" htmlFor="as-of">
                 As-of date
@@ -168,7 +193,15 @@ export default function ImportPage() {
               <ul className="mt-2 space-y-3">
                 {preview.accounts.map((account) => (
                   <li className="rounded-lg border border-emerald-900/10 p-3" key={account.accountRef}>
-                    <p className="text-xs text-[#65716c]">{account.accountRef}</p>
+                    <p className="text-sm font-medium text-[#17231f]">
+                      Account {account.maskedAccountNumber} — {account.positionCount} positions,{" "}
+                      {formatUsd(account.totalValueUsdCents)}
+                    </p>
+                    {account.topSymbols.length > 0 ? (
+                      <p className="mt-1 text-xs text-[#65716c]">
+                        Top holdings: {account.topSymbols.join(", ")}
+                      </p>
+                    ) : null}
                     {account.needsMapping ? (
                       <div className="mt-2 flex gap-2">
                         <input
@@ -185,7 +218,7 @@ export default function ImportPage() {
                           placeholder="Label"
                           value={labels[account.accountRef]?.label ?? ""}
                         />
-                        <input
+                        <select
                           className="rounded-lg border border-emerald-900/20 px-2 py-1 text-sm"
                           onChange={(event) =>
                             setLabels((current) => ({
@@ -196,9 +229,15 @@ export default function ImportPage() {
                               },
                             }))
                           }
-                          placeholder="Type"
                           value={labels[account.accountRef]?.accountType ?? ""}
-                        />
+                        >
+                          <option value="">Choose type…</option>
+                          {ACCOUNT_TYPES.map((type) => (
+                            <option key={type.value} value={type.value}>
+                              {type.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     ) : (
                       <p className="mt-1 text-sm text-[#17231f]">

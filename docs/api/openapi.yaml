@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Keel API
-  version: 1.1.0
+  version: 1.2.0
   summary: Local-first portfolio policy and earnings-analysis API.
   x-keel-contract-status: frozen
   x-keel-frozen-on: '2026-12-29'
   x-keel-revised-on: '2026-12-31'
-  x-keel-revision: '1.1.0 import as-of/account-mapping fields; see docs/adr/0007-import-contract-revision.md'
+  x-keel-revision: '1.2.0 import preview account-recognition hints; see docs/adr/0008-import-preview-account-hints.md (1.1.0: ADR 0007)'
   x-keel-frozen-scope: Phase 1 endpoints and the ErrorResponse shape
   description: |
     Frozen Phase 1 contract, agreed by Paul on December 29, 2026. The freeze
@@ -1200,15 +1200,31 @@ components:
         accountType: { type: string, minLength: 1 }
     ImportPreviewAccount:
       type: object
-      required: [accountRef, label, accountType, needsMapping]
+      required: [accountRef, label, accountType, needsMapping, maskedAccountNumber, positionCount, totalValueUsdCents, topSymbols]
       properties:
         accountRef: { type: string }
         label: { type: [string, 'null'] }
         accountType: { type: [string, 'null'] }
         needsMapping: { type: boolean }
+        maskedAccountNumber:
+          type: string
+          description: |
+            Last four characters only, for example `••••1234`, so the user can
+            recognize which account they are labeling. Computed in the parser
+            and returned only in the local preview response; never stored in
+            the database and never logged. The salted hash remains the only
+            persisted account identifier.
+          example: '••••1234'
+        positionCount: { type: integer, minimum: 0 }
+        totalValueUsdCents: { type: integer }
+        topSymbols:
+          type: array
+          maxItems: 5
+          items: { type: string }
+          description: Largest holdings in this account by value, as a recognition cross-check.
     ImportPreview:
       type: object
-      required: [importId, status, asOf, provenance, accounts, diff, warnings, createdAt]
+      required: [importId, status, asOf, provenance, accounts, diff, warnings, positionCount, totalValueUsdCents, createdAt]
       properties:
         importId: { type: string }
         status: { type: string, enum: [preview, committed, rejected] }
@@ -1232,6 +1248,8 @@ components:
         warnings:
           type: array
           items: { $ref: '#/components/schemas/ImportWarning' }
+        positionCount: { type: integer, minimum: 0 }
+        totalValueUsdCents: { type: integer }
         createdAt: { type: string, format: date-time }
     ImportCommitResult:
       type: object

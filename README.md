@@ -164,7 +164,9 @@ at the transaction-history header, reporting that history was present but
 ignored. The positions table carries no as-of date and no account label or
 type, so the preview asks for both and the commit refuses rather than guessing.
 Account numbers are hashed with a local salt; raw numbers are never stored,
-logged, or returned.
+logged, or returned. The preview shows each account masked to its last four
+characters (for example `••••1234`) so you can recognize which account you are
+labeling; the masked value is never stored or logged.
 
 Demo mode imports only the synthetic fixture `fixtures/demo/demo-positions.csv`.
 A real import requires `KEEL_DEPLOYMENT=local`, `KEEL_DATA_SOURCE=real`, and a

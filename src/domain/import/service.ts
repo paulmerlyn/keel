@@ -14,6 +14,10 @@ export interface ImportPreviewAccount {
   label: string | null;
   accountType: string | null;
   needsMapping: boolean;
+  maskedAccountNumber: string;
+  positionCount: number;
+  totalValueUsdCents: number;
+  topSymbols: string[];
 }
 
 export interface ImportDiff {
@@ -32,6 +36,8 @@ export interface ImportPreview {
   accounts: ImportPreviewAccount[];
   diff: ImportDiff;
   warnings: ImportWarning[];
+  positionCount: number;
+  totalValueUsdCents: number;
   createdAt: string;
 }
 
@@ -84,15 +90,15 @@ export function resolveDatasetId(source: "real" | "demo"): string | null {
 }
 
 function datasetFor(source: "real" | "demo"): { datasetId: string; datasetVersion: string } {
-  const datasetId = resolveDatasetId(source);
-  if (datasetId === null) {
+  const resolved = resolveDatasetId(source);
+  if (resolved === null) {
     throw new ImportServiceError(
       "DATASET_ID_MISSING",
       "A local dataset identifier is required before a real import can be previewed.",
       503,
     );
   }
-  return { datasetId, datasetVersion: DEMO_DATASET_VERSION };
+  return { datasetId: resolved, datasetVersion: DEMO_DATASET_VERSION };
 }
 
 function importsDirectory(root: string): string {
@@ -243,6 +249,10 @@ export async function previewImport(
       label,
       accountType,
       needsMapping: label === null || accountType === null,
+      maskedAccountNumber: account.maskedAccountNumber,
+      positionCount: account.positionCount,
+      totalValueUsdCents: account.totalValueUsdCents,
+      topSymbols: account.topSymbols,
     };
   });
 
@@ -282,6 +292,8 @@ export async function previewImport(
     accounts,
     diff,
     warnings: parsed.warnings,
+    positionCount: parsed.positions.length,
+    totalValueUsdCents: parsed.totalValueUsdCents,
     createdAt: now,
   };
 }
