@@ -353,3 +353,57 @@ import, accounts, instruments, and positions in one transaction.
 - The positions table has no as-of date, so the preview offers the file date
   only as a labeled guess and the commit refuses without a confirmed date.
 - Cost basis stays null; it is never invented.
+
+## Conformity slice — implemented
+
+The home page shows the latest conformity snapshot: score, bucket weights
+against their bands, violations ranked by severity with named positions, and
+the review queue count. `/review` lists holdings awaiting a bucket decision;
+choosing a bucket and giving a reason stores an override and recomputes
+conformity.
+
+- Classification order is override > deterministic instrument rule > review
+  queue. No AI-1 calls and no fundamentals fetching in this step.
+- The conformity engine is a pure function; every threshold, weight, and
+  tolerance comes from the active profile.
+- The theme cap is evaluated only when theme tags exist. With no tags it is
+  excluded from the score denominator and the snapshot records why.
+- Import commit creates a snapshot in the same transaction and returns its
+  `snapshotId`.
+- `POST /api/v1/conformity/run` recomputes from stored inputs.
+- `GET /api/v1/conformity/latest?explain=true` adds an AI-2 explanation. Every
+  number is checked against the computed facts; unverified text is replaced by
+  template text. With Ollama stopped the dashboard still works and says why.
+- Demo mode seeds positions, classifications, and a snapshot from the synthetic
+  fixture, so the demo dashboard shows a real conformity result on dummy data.
+
+### Extending the instrument registry
+
+The Vanguard CSV carries no instrument-type field, so imported instruments
+arrive type-unknown and the deterministic rules never fire. The built-in
+registry in `src/domain/conformity/instrument-registry.ts` supplies types for
+well-known cash-like and fund instruments, matched by exact symbol. To add an
+instrument, append an entry with its symbol, name, instrument type, and a short
+note; the type is applied on the next conformity run, including to instruments
+imported earlier. The registry is extensible data, not policy: it says what an
+instrument *is*, never which bucket it belongs in — bucket assignment stays in
+the classification rules and the policy profile. Unknown symbols stay unknown;
+never infer a type from ticker shape or from name substrings. A new instrument
+type needs a migration to widen the `instrument_type` CHECK constraint.
+
+The registry only refines a *generic* stored type (`etf`, `other`, or empty).
+A specific type already on the instrument — whether from an earlier registry
+entry or from Paul's own classification — is never overwritten, so a hand-typed
+instrument stays as Paul typed it.
+
+### Snapshot as-of date
+
+A snapshot's `as_of_at` is the as-of date of the import the positions came
+from, not the moment the calculation ran. The run timestamp is recorded
+separately as `created_at` and exposed on the snapshot record as `computedAt`.
+The dashboard shows the as-of date in local time, so an evening run never
+displays tomorrow's date.
+
+Contract 1.3.0 (ADR 0009) types `ConformitySnapshot.asOf` as `format: date` and
+requires `computedAt` as a `date-time`. The conformity endpoints return both.
+Clients must not parse snapshot `asOf` as a timestamp.

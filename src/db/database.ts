@@ -19,6 +19,30 @@ interface MigrationFile {
 const MIGRATIONS_DIRECTORY = "src/db/migrations";
 
 /**
+ * Demo fixture instrument typing. The fixture names are synthetic; typing
+ * them here lets the demo exercise the deterministic classification rules.
+ */
+function demoInstrumentType(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("cash") || lower.includes("money market")) return "money_market_fund";
+  if (lower.includes("diversifier") || lower.includes("bond")) return "bond_fund";
+  return "other";
+}
+
+/**
+ * A stable, collision-free demo ticker. Truncating the name alone made
+ * "Example Company A" and "Example Company B" collide, so the trailing
+ * letter is kept.
+ */
+function demoTicker(name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const words = slug.split("_");
+  const last = words[words.length - 1] ?? "";
+  const head = slug.slice(0, 14).replace(/_+$/, "");
+  return `DEMO_${head}_${last}`.toUpperCase().slice(0, 24);
+}
+
+/**
  * Discover `NNN_*.sql` migration files and return them in numeric order.
  * Refuses duplicate version numbers so two files cannot claim the same slot.
  */
@@ -188,13 +212,61 @@ export class KeelDatabase {
         );
 
         for (const position of account.positions) {
-          const ticker = `DEMO_${position.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`.slice(0, 20).toUpperCase();
+          const ticker = demoTicker(position.name);
           this.db.prepare(`INSERT OR IGNORE INTO instruments(
             ticker, name, instrument_type, cik, exchange, currency, themes_json, sector, created_at, updated_at
-          ) VALUES (?, ?, 'other', NULL, NULL, 'USD', '[]', NULL, ?, ?)`).run(
+          ) VALUES (?, ?, ?, NULL, NULL, 'USD', '[]', NULL, ?, ?)`).run(
             ticker,
             position.name,
+            demoInstrumentType(position.name),
             now,
+            now,
+          );
+        }
+      }
+
+      // Demo positions and a first import, so the demo dashboard shows a real
+      // conformity result on dummy data.
+      const demoImportId = "imp_demo_seed";
+      const totalWeight = fixture.accounts
+        .flatMap((account) => account.positions)
+        .reduce((sum, position) => sum + position.weightPct, 0);
+      const totalValueUsdCents = 10_000_000;
+      this.db.prepare(`INSERT OR IGNORE INTO imports(
+        import_id, dataset_id, status, as_of_date, file_name_local, file_sha256,
+        raw_file_path_local, row_count, warnings_json, diff_json, idempotency_key,
+        request_hash, created_at, committed_at, snapshot_id
+      ) VALUES (?, ?, 'committed', ?, NULL, ?, NULL, ?, '[]', '{}', NULL, NULL, ?, ?, NULL)`).run(
+        demoImportId,
+        fixture.provenance.datasetId,
+        now.slice(0, 10),
+        "demo-fixture",
+        fixture.accounts.flatMap((account) => account.positions).length,
+        now,
+        now,
+      );
+
+      for (const account of fixture.accounts) {
+        const accountId = `demo_${account.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+        for (const position of account.positions) {
+          const ticker = demoTicker(position.name);
+          const marketValueUsdCents = Math.round(
+            (position.weightPct / totalWeight) * totalValueUsdCents,
+          );
+          this.db.prepare(`INSERT OR IGNORE INTO positions(
+            position_id, import_id, dataset_id, account_id, ticker, as_of_date,
+            shares, price_usd_microdollars, market_value_usd_cents, cost_basis_usd_cents,
+            weight_pct, source_row_number, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, ?, NULL, ?)`).run(
+            `pos_demo_${ticker}`,
+            demoImportId,
+            fixture.provenance.datasetId,
+            accountId,
+            ticker,
+            now.slice(0, 10),
+            position.weightPct,
+            marketValueUsdCents,
+            position.weightPct,
             now,
           );
         }
@@ -204,6 +276,81 @@ export class KeelDatabase {
       this.db.exec("ROLLBACK;");
       throw error;
     }
+  }
+
+  /**
+   * Create the demo conformity snapshot once, so the demo dashboard shows a
+   * real conformity result on dummy data.
+   */
+  async seedDemoSnapshot(root = process.cwd()): Promise<void> {
+    const existing = this.db
+      .prepare("SELECT snapshot_id FROM conformity_snapshots WHERE dataset_id = 'demo-portfolio' LIMIT 1")
+      .get();
+    if (existing) return;
+
+    const { classifyTicker } = await import("@/domain/conformity/classification");
+    const { createSnapshotSync } = await import("@/domain/conformity/snapshot");
+    const config = await loadSeedConfig(root);
+    const now = new Date().toISOString();
+
+    const tickers = this.db
+      .prepare(
+        `SELECT DISTINCT p.ticker AS ticker, i.instrument_type AS instrument_type
+         FROM positions p JOIN instruments i ON i.ticker = p.ticker
+         WHERE p.dataset_id = 'demo-portfolio'`,
+      )
+      .all() as Array<{ ticker: string; instrument_type: string | null }>;
+
+    for (const row of tickers) {
+      const decision = classifyTicker(
+        { ticker: row.ticker, instrumentType: row.instrument_type },
+        null,
+      );
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO classifications(
+            classification_id, ticker, dataset_id, bucket_id, method, confidence,
+            evidence_json, counter_evidence_json, model, prompt_version, ai_call_id,
+            effective_from, effective_to, created_at
+          ) VALUES (?, ?, 'demo-portfolio', ?, ?, NULL, ?, '[]', NULL, NULL, NULL, ?, NULL, ?)`,
+        )
+        .run(
+          `cls_demo_${row.ticker}`,
+          row.ticker,
+          decision.bucket,
+          decision.method,
+          JSON.stringify(decision.evidence),
+          now,
+          now,
+        );
+
+      if (decision.queued) {
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO classification_review_queue(
+              review_id, dataset_id, ticker, status, reason, current_bucket_id,
+              ai_suggestion_bucket_id, confidence, auto_accept_threshold,
+              evidence_json, counter_evidence_json, ai_call_id, created_at,
+              resolved_at, resolved_by_override_id
+            ) VALUES (?, 'demo-portfolio', ?, 'open', ?, 'unclassified', NULL, NULL, ?, ?, '[]', NULL, ?, NULL, NULL)`,
+          )
+          .run(
+            `rev_demo_${row.ticker}`,
+            row.ticker,
+            decision.queueReason ?? "ambiguous_instrument",
+            config.classification.autoAcceptConfidence,
+            JSON.stringify(decision.evidence),
+            now,
+          );
+      }
+    }
+
+    createSnapshotSync(this, {
+      datasetId: "demo-portfolio",
+      importId: "imp_demo_seed",
+      policy: config,
+      root,
+    });
   }
 
   getActiveProfile(): { profileVersion: number; name: string; params: unknown } | null {
@@ -229,6 +376,7 @@ export async function openKeelDatabase(options: KeelDatabaseOptions = {}, root =
   await database.seedProfile(root);
   if (options.dataSource === "demo" || options.seedDemo) {
     await database.seedDemoFixture(root);
+    await database.seedDemoSnapshot(root);
   }
   return database;
 }

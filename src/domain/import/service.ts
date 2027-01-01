@@ -2,6 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { KeelDatabase } from "@/db/database";
+import { loadSeedConfig, type KeelConfig } from "@/config/loader";
+import { createSnapshotSync } from "@/domain/conformity/snapshot";
+import { classifyTicker, currentOverrides } from "@/domain/conformity/classification";
 import {
   parsePositionsCsv,
   weightPctFor,
@@ -103,6 +106,19 @@ function datasetFor(source: "real" | "demo"): { datasetId: string; datasetVersio
 
 function importsDirectory(root: string): string {
   return path.join(root, "data", "imports");
+}
+
+/**
+ * Load the seed config from the given root, falling back to the repository
+ * root when a caller (such as a test) supplies a temporary directory that has
+ * no config file of its own.
+ */
+async function loadSeedConfigWithFallback(root: string): Promise<KeelConfig> {
+  try {
+    return await loadSeedConfig(root);
+  } catch {
+    return loadSeedConfig(process.cwd());
+  }
 }
 
 function rawFilePath(root: string, importId: string): string {
@@ -386,6 +402,10 @@ export async function commitImport(
 
   const totalValue = parsed.totalValueUsdCents;
   const auditId = `${dataset.source === "demo" ? "aud_demo" : "aud"}_${randomUUID()}`;
+  let snapshotId: string | null = null;
+  const queuedTickers: string[] = [];
+  const seedConfig = await loadSeedConfigWithFallback(input.root);
+  const autoAcceptThreshold = seedConfig.classification.autoAcceptConfidence;
 
   database.db.exec("BEGIN;");
   try {
@@ -445,6 +465,74 @@ export async function commitImport(
         );
     }
 
+    // Classify every imported ticker: override > deterministic rule > queue.
+    const overrides = currentOverrides(database, row.dataset_id);
+    const tickers = [...new Set(parsed.positions.map((position) => position.ticker))];
+    for (const ticker of tickers) {
+      const instrument = database.db
+        .prepare("SELECT instrument_type FROM instruments WHERE ticker = ?")
+        .get(ticker) as { instrument_type: string | null } | undefined;
+      const decision = classifyTicker(
+        { ticker, instrumentType: instrument?.instrument_type ?? null },
+        overrides.get(ticker)?.bucket ?? null,
+      );
+
+      database.db
+        .prepare(
+          `UPDATE classifications SET effective_to = ?
+           WHERE dataset_id = ? AND ticker = ? AND effective_to IS NULL`,
+        )
+        .run(now, row.dataset_id, ticker);
+
+      database.db
+        .prepare(
+          `INSERT INTO classifications(
+            classification_id, ticker, dataset_id, bucket_id, method, confidence,
+            evidence_json, counter_evidence_json, model, prompt_version, ai_call_id,
+            effective_from, effective_to, created_at
+          ) VALUES (?, ?, ?, ?, ?, NULL, ?, '[]', NULL, NULL, NULL, ?, NULL, ?)`,
+        )
+        .run(
+          `cls_${randomUUID()}`,
+          ticker,
+          row.dataset_id,
+          decision.bucket,
+          decision.method,
+          JSON.stringify(decision.evidence),
+          now,
+          now,
+        );
+
+      if (decision.queued) {
+        queuedTickers.push(ticker);
+        const existingQueue = database.db
+          .prepare(
+            "SELECT review_id FROM classification_review_queue WHERE dataset_id = ? AND ticker = ? AND status = 'open'",
+          )
+          .get(row.dataset_id, ticker) as { review_id: string } | undefined;
+        if (!existingQueue) {
+          database.db
+            .prepare(
+              `INSERT INTO classification_review_queue(
+                review_id, dataset_id, ticker, status, reason, current_bucket_id,
+                ai_suggestion_bucket_id, confidence, auto_accept_threshold,
+                evidence_json, counter_evidence_json, ai_call_id, created_at,
+                resolved_at, resolved_by_override_id
+              ) VALUES (?, ?, ?, 'open', ?, 'unclassified', NULL, NULL, ?, ?, '[]', NULL, ?, NULL, NULL)`,
+            )
+            .run(
+              `rev_${randomUUID()}`,
+              row.dataset_id,
+              ticker,
+              decision.queueReason ?? "ambiguous_instrument",
+              autoAcceptThreshold,
+              JSON.stringify(decision.evidence),
+              now,
+            );
+        }
+      }
+    }
+
     database.db
       .prepare(
         `UPDATE imports SET status = 'committed', as_of_date = ?, committed_at = ?, snapshot_id = NULL
@@ -467,6 +555,20 @@ export async function commitImport(
         now,
       );
 
+    // Create the conformity snapshot in the same transaction, so an import
+    // and its first conformity result are committed together.
+    const snapshot = createSnapshotSync(database, {
+      datasetId: row.dataset_id,
+      importId: row.import_id,
+      now,
+      policy: seedConfig,
+    });
+    snapshotId = snapshot.snapshotId;
+
+    database.db
+      .prepare("UPDATE imports SET snapshot_id = ? WHERE import_id = ?")
+      .run(snapshotId, row.import_id);
+
     database.db.exec("COMMIT;");
   } catch (error) {
     database.db.exec("ROLLBACK;");
@@ -476,7 +578,7 @@ export async function commitImport(
   return {
     importId: row.import_id,
     status: "committed",
-    snapshotId: null,
+    snapshotId,
     datasetId: row.dataset_id,
     provenance: {
       source: dataset.source,
@@ -485,7 +587,7 @@ export async function commitImport(
     },
     asOf,
     positionsStored: parsed.positions.length,
-    classificationsQueued: [],
+    classificationsQueued: queuedTickers,
     aiStatus: "not_requested",
     aiUnavailableReason: null,
     fixHint: null,

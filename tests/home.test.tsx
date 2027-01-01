@@ -19,11 +19,11 @@ afterEach(() => {
 });
 
 describe("home page environment handling", () => {
-  it("renders a plain-English configuration error instead of throwing", () => {
+  it("renders a plain-English configuration error instead of throwing", async () => {
     process.env.KEEL_DEPLOYMENT = "non_local";
     process.env.KEEL_DATA_SOURCE = "real";
 
-    const markup = renderToStaticMarkup(Home());
+    const markup = renderToStaticMarkup(await Home());
 
     expect(markup).toContain("Keel can’t start safely");
     expect(markup).toContain("Configuration needs attention");

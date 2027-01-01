@@ -164,7 +164,11 @@ Fictional portfolio, $100,000. Suppose the speculative tail has drifted to
 - Tail is a cap: weight 2, tolerance 3 pp.
 - Penalty = 2 × min(1, 2/3) ≈ 1.33.
 - If the sum of all rule weights in the active profile is 12, the score is
-  100 × (1 − 1.33/12) ≈ 88.9. The dashboard explains the loss in one line:
+  100 × (1 − 1.33/12) ≈ 88.9. (Note, December 31, 2026: the denominator
+  counts only rules actually evaluated. With no theme tags stored and no
+  account-concentration rule configured, those two rules are excluded and
+  the denominator is 9, so the same 12% tail scores about 85.2. The
+  snapshot records which rules were skipped and why.) The dashboard explains the loss in one line:
   “−11.1 points: speculative tail 12.0% vs 10% cap (2.0 pp, about $2,000
   over).”
 

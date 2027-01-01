@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Keel API
-  version: 1.2.0
+  version: 1.3.0
   summary: Local-first portfolio policy and earnings-analysis API.
   x-keel-contract-status: frozen
   x-keel-frozen-on: '2026-12-29'
   x-keel-revised-on: '2026-12-31'
-  x-keel-revision: '1.2.0 import preview account-recognition hints; see docs/adr/0008-import-preview-account-hints.md (1.1.0: ADR 0007)'
+  x-keel-revision: '1.3.0 snapshot as-of date, computedAt, etf_gold instrument type; see docs/adr/0009-snapshot-dates-and-gold-type.md (1.2.0: ADR 0008; 1.1.0: ADR 0007)'
   x-keel-frozen-scope: Phase 1 endpoints and the ErrorResponse shape
   description: |
     Frozen Phase 1 contract, agreed by Paul on December 29, 2026. The freeze
@@ -558,7 +558,8 @@ paths:
                 $ref: '#/components/schemas/ConformitySnapshot'
               example:
                 snapshotId: snap_demo_001
-                asOf: '2027-01-15T21:00:00Z'
+                asOf: '2027-01-15'
+                computedAt: '2027-01-15T21:00:00Z'
                 provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
                 profileVersion: 1
                 policyVersion: 1
@@ -1158,7 +1159,7 @@ components:
         data dictionary. Renaming one requires a deliberate contract revision.
     InstrumentType:
       type: string
-      enum: [us_operating_company, foreign_adr, etf, money_market_fund, bond_fund, other]
+      enum: [us_operating_company, foreign_adr, etf, etf_gold, money_market_fund, bond_fund, other]
     AiStatus:
       type: string
       enum: [available, unavailable, not_requested, degraded]
@@ -1534,10 +1535,17 @@ components:
           description: True only after deterministic code checks every number in the text against computed facts.
     ConformitySnapshot:
       type: object
-      required: [snapshotId, asOf, provenance, profileVersion, policyVersion, score, buckets, violations, drift, aiStatus]
+      required: [snapshotId, asOf, computedAt, provenance, profileVersion, policyVersion, score, buckets, violations, drift, aiStatus]
       properties:
         snapshotId: { type: string }
-        asOf: { type: string, format: date-time }
+        asOf:
+          type: string
+          format: date
+          description: Positions as-of date from the import, not when conformity ran.
+        computedAt:
+          type: string
+          format: date-time
+          description: When this snapshot was computed (ISO 8601 UTC).
         provenance: { $ref: '#/components/schemas/Provenance' }
         profileVersion: { type: integer, minimum: 1 }
         policyVersion: { type: integer, minimum: 1 }

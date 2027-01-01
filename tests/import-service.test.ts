@@ -8,9 +8,22 @@ import { commitImport, ImportServiceError, previewImport } from "@/domain/import
 const SALT = "test-salt";
 const tempDirectories: string[] = [];
 
+const originalDatasetId = process.env.KEEL_DATASET_ID;
+
 afterEach(async () => {
   await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+  if (originalDatasetId === undefined) delete process.env.KEEL_DATASET_ID;
+  else process.env.KEEL_DATASET_ID = originalDatasetId;
 });
+
+/**
+ * A real-source database with no demo seeding, so import tests start from an
+ * empty positions table.
+ */
+async function openEmptyDatabase() {
+  process.env.KEEL_DATASET_ID = "test-portfolio";
+  return openKeelDatabase({ filename: ":memory:", dataSource: "real" });
+}
 
 const CSV = [
   "Account Number,Investment Name,Symbol,Shares,Share Price,Total Value,",
@@ -32,12 +45,12 @@ async function makeRoot(): Promise<string> {
 describe("import preview and commit", () => {
   it("previews without writing positions, then commits in one transaction", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
 
     const preview = await previewImport(database, {
       csvText: CSV,
       fileName: "demo-positions.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -61,9 +74,9 @@ describe("import preview and commit", () => {
     });
 
     expect(result.status).toBe("committed");
-    expect(result.snapshotId).toBeNull();
+    expect(result.snapshotId).not.toBeNull();
     expect(result.positionsStored).toBe(3);
-    expect(result.classificationsQueued).toEqual([]);
+    expect(result.classificationsQueued).toEqual(["EXA", "EXB"]);
     expect(result.aiStatus).toBe("not_requested");
     expect(database.db.prepare("SELECT COUNT(*) AS count FROM positions").get()).toEqual({ count: 3 });
     database.close();
@@ -71,11 +84,11 @@ describe("import preview and commit", () => {
 
   it("refuses to commit without a confirmed as-of date", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     const preview = await previewImport(database, {
       csvText: CSV,
       fileName: "demo-positions.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -88,11 +101,11 @@ describe("import preview and commit", () => {
 
   it("refuses to commit while an account still needs mapping", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     const preview = await previewImport(database, {
       csvText: CSV,
       fileName: "demo-positions.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -105,11 +118,11 @@ describe("import preview and commit", () => {
 
   it("reports an identical re-import as already imported", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     const preview = await previewImport(database, {
       csvText: CSV,
       fileName: "demo-positions.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -129,7 +142,7 @@ describe("import preview and commit", () => {
       previewImport(database, {
         csvText: CSV,
         fileName: "demo-positions.csv",
-        source: "demo",
+        source: "real",
         salt: SALT,
         root,
       }),
@@ -139,11 +152,11 @@ describe("import preview and commit", () => {
 
   it("reuses known account labels on a later import", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     const first = await previewImport(database, {
       csvText: CSV,
       fileName: "demo-positions.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -163,7 +176,7 @@ describe("import preview and commit", () => {
     const second = await previewImport(database, {
       csvText: changed,
       fileName: "demo-positions-2.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -174,7 +187,7 @@ describe("import preview and commit", () => {
 
   it("raises a typed error for an unknown import id", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     await expect(
       commitImport(database, { importId: "imp_demo_999", asOf: "2027-01-15", salt: SALT, root }),
     ).rejects.toBeInstanceOf(ImportServiceError);
@@ -183,11 +196,11 @@ describe("import preview and commit", () => {
 
   it("never stores a raw or masked account number in the database", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     const preview = await previewImport(database, {
       csvText: CSV,
       fileName: "demo-positions.csv",
-      source: "demo",
+      source: "real",
       salt: SALT,
       root,
     });
@@ -219,7 +232,7 @@ describe("import preview and commit", () => {
 
   it("never logs a raw or masked account number during preview and commit", async () => {
     const root = await makeRoot();
-    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "demo" });
+    const database = await openEmptyDatabase();
     const captured: string[] = [];
     const originalLog = console.log;
     const originalError = console.error;
@@ -231,7 +244,7 @@ describe("import preview and commit", () => {
       const preview = await previewImport(database, {
         csvText: CSV,
         fileName: "demo-positions.csv",
-        source: "demo",
+        source: "real",
         salt: SALT,
         root,
       });

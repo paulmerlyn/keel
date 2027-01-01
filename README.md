@@ -173,6 +173,31 @@ A real import requires `KEEL_DEPLOYMENT=local`, `KEEL_DATA_SOURCE=real`, and a
 local `KEEL_ACCOUNT_SALT` and `KEEL_DATASET_ID`. Imports are refused in a
 non-local deployment.
 
+## Conformity slice
+
+Step 6 makes Keel answer its first real question: how well does the stored
+portfolio match the policy, rule by rule. The home page shows the conformity
+score, bucket weights against their bands, violations ranked by severity with
+named positions, and the review queue count.
+
+Classification is override > deterministic instrument rule > review queue.
+There are no AI-1 calls and no fundamentals fetching yet: without profitability
+and valuation facts, a model would be guessing. Money-market funds classify as
+cash and bond funds as diversifiers; everything else starts unclassified and
+waits for your decision.
+
+The conformity engine is a pure function. Every threshold, weight, and
+tolerance comes from the active profile, never from code. The theme cap is
+evaluated only when theme tags exist; when none are stored it is excluded from
+the score denominator and the snapshot says so.
+
+Import commit creates a conformity snapshot in the same transaction and returns
+its `snapshotId`. `POST /api/v1/conformity/run` recomputes from stored inputs;
+`GET /api/v1/conformity/latest?explain=true` adds an AI-2 explanation whose
+numbers are checked against the computed facts before display. Unverified text
+is replaced by template text, and a stopped Ollama degrades to the template
+with a plain-English reason.
+
 ## License
 
 No license has been chosen yet. Do not assume the code or documentation may be
