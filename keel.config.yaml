@@ -80,6 +80,7 @@ conformity:
 # that a stock rises.
 classification:
   fitsPreferenceMaxPe: 25         # ratio, range 5-60; decided Dec 30, 2026
+  peCeilingMarginPct: 10          # pct of the ceiling, range 0-50; within this, review is forced
   autoAcceptConfidence: 0.65      # range 0.50-0.95; below: review queue
   overridePersistence: until_changed  # until_changed | expires
   overrideExpiryDays: 365         # range 30-1095; used only if expires
@@ -210,7 +211,7 @@ watchlist:
 ai:
   model:                 # installed Ollama model names, per AI point
     primary: "gemma4:31b"  # chosen Dec 30, 2026 bake-off
-    fast: "qwen3.5:9b"  # chosen Dec 30, 2026 bake-off
+    fast: "gemma4:12b" # favored over"qwen3.5:9b" in Jan 1, 2027 bake-off
     embedder: "TBD-by-evals-embedder"  # deferred to Phase 2 retrieval evals
   temperature:           # ratio, range 0-1; low = less random
     classification: 0.2
@@ -244,6 +245,12 @@ data:
     positions: 7
     earnings: 7
     # fundamentals: latest filing (no fixed day limit)
+  # SEC EDGAR access. No API key; SEC asks for a descriptive User-Agent and
+  # fair access well under 10 requests per second.
+  sec:
+    userAgent: "Keel local portfolio steward (contact: paulrmerlyn@gmail.com)"
+    rateLimitPerSecond: 5   # range 0.1-10; SEC fair access is under 10
+    timeoutMs: 20000        # range 1000-120000
   priceSource: tiingo    # tiingo | stooq | manual
   # Which dataset is served. "real" is allowed only on the local machine;
   # any non-local deployment must use "demo". The invalid combination is

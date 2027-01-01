@@ -120,36 +120,46 @@ export interface DatasetSummary {
   datasetVersion: string;
 }
 
-// Frozen v2 evaluation expectations; AI-1 remains v1 and AI-2 advances to v2.
-const datasetRules: Record<
-  EvaluationKind,
-  {
-    filename: string;
-    datasetVersion: string;
-    total: number;
-    splits: DatasetSummary["splits"];
-  }
-> = {
-  ai1: {
-    filename: "ai1-classification-v1.jsonl",
-    datasetVersion: "ai1-labels-v1",
-    total: 30,
-    splits: { dev: 20, held_out: 10 },
-  },
-  ai2: {
-    filename: "ai2-explanation-v2.jsonl",
-    datasetVersion: "ai2-labels-v2",
-    total: 20,
-    splits: { dev: 14, held_out: 6 },
-  },
+// Frozen evaluation expectations. AI-1 has two datasets: the original v1
+// labels and the v2 labels that add sector-evidence cases. AI-2 is on v2.
+interface DatasetFileRule {
+  filename: string;
+  datasetVersion: string;
+  total: number;
+  splits: DatasetSummary["splits"];
+}
+
+const datasetRules: Record<EvaluationKind, DatasetFileRule[]> = {
+  ai1: [
+    {
+      filename: "ai1-classification-v1.jsonl",
+      datasetVersion: "ai1-labels-v1",
+      total: 30,
+      splits: { dev: 20, held_out: 10 },
+    },
+    {
+      filename: "ai1-classification-v2.jsonl",
+      datasetVersion: "ai1-labels-v2",
+      total: 4,
+      splits: { dev: 2, held_out: 2 },
+    },
+  ],
+  ai2: [
+    {
+      filename: "ai2-explanation-v2.jsonl",
+      datasetVersion: "ai2-labels-v2",
+      total: 20,
+      splits: { dev: 14, held_out: 6 },
+    },
+  ],
 };
 
 export function parseJsonlDataset(
   contents: string,
   kind: EvaluationKind,
-  file = datasetRules[kind].filename,
+  file = datasetRules[kind][0]!.filename,
 ): { cases: EvaluationCase[]; summary: DatasetSummary } {
-  const rule = datasetRules[kind];
+  const rule = datasetRules[kind].find((entry) => entry.filename === file) ?? datasetRules[kind][0]!;
   const lines = contents.split(/\r?\n/);
   const cases: EvaluationCase[] = [];
   const errors: string[] = [];
@@ -261,10 +271,11 @@ export async function loadEvaluationDatasets(
 ): Promise<DatasetSummary[]> {
   const summaries: DatasetSummary[] = [];
   for (const kind of ["ai1", "ai2"] as const) {
-    const rule = datasetRules[kind];
-    const file = `${root}/evals/${rule.filename}`;
-    const contents = await readFile(file, "utf8");
-    summaries.push(parseJsonlDataset(contents, kind, rule.filename).summary);
+    for (const rule of datasetRules[kind]) {
+      const file = `${root}/evals/${rule.filename}`;
+      const contents = await readFile(file, "utf8");
+      summaries.push(parseJsonlDataset(contents, kind, rule.filename).summary);
+    }
   }
   return summaries;
 }
@@ -274,9 +285,11 @@ export async function loadEvaluationCases(
   split: EvaluationSplit,
   root = process.cwd(),
 ): Promise<EvaluationCase[]> {
-  const rule = datasetRules[kind];
-  const file = `${root}/evals/${rule.filename}`;
-  const contents = await readFile(file, "utf8");
-  const cases = parseJsonlDataset(contents, kind, rule.filename).cases;
+  const cases: EvaluationCase[] = [];
+  for (const rule of datasetRules[kind]) {
+    const file = `${root}/evals/${rule.filename}`;
+    const contents = await readFile(file, "utf8");
+    cases.push(...parseJsonlDataset(contents, kind, rule.filename).cases);
+  }
   return split === "all" ? cases : cases.filter((row) => row.split === split);
 }

@@ -68,6 +68,7 @@ export const parameterRegistry: readonly RegistryParameter[] = [
   { key: "conformity.driftLookbackDays", type: "days", defaultValue: 30, unit: "days", allowedRange: [7, 365], description: "Default drift-attribution window.", consumers: ["conformity"] },
 
   { key: "classification.fitsPreferenceMaxPe", type: "ratio", defaultValue: 25, unit: "ratio", allowedRange: [5, 60], description: "Trailing P/E ceiling for fits-preference.", consumers: ["classification"] },
+  { key: "classification.peCeilingMarginPct", type: "pct", defaultValue: 10, unit: "percent of the ceiling", allowedRange: [0, 50], description: "A trailing P/E within this share of the ceiling forces review regardless of model confidence.", consumers: ["classification"] },
   { key: "classification.autoAcceptConfidence", type: "ratio", defaultValue: 0.65, unit: "ratio", allowedRange: [0.5, 0.95], description: "Automatic classification confidence threshold.", consumers: ["classification"] },
   { key: "classification.overridePersistence", type: "enum", defaultValue: "until_changed", unit: "enum", allowedRange: ["until_changed", "expires"], description: "Override persistence mode.", consumers: ["classification"] },
   { key: "classification.overrideExpiryDays", type: "days", defaultValue: 365, unit: "days", allowedRange: [30, 1095], description: "Expiry period for expiring overrides.", consumers: ["classification"] },
@@ -139,6 +140,9 @@ export const parameterRegistry: readonly RegistryParameter[] = [
   { key: "data.stalenessLimitDays.prices", type: "days", defaultValue: 1, unit: "days", allowedRange: [0, 30], description: "Price staleness limit.", consumers: ["data"] },
   { key: "data.stalenessLimitDays.positions", type: "days", defaultValue: 7, unit: "days", allowedRange: [0, 30], description: "Position staleness limit.", consumers: ["data"] },
   { key: "data.stalenessLimitDays.earnings", type: "days", defaultValue: 7, unit: "days", allowedRange: [0, 30], description: "Earnings staleness limit.", consumers: ["data"] },
+  { key: "data.sec.userAgent", type: "string", defaultValue: "Keel local portfolio steward (contact: local-user@example.invalid)", unit: "User-Agent", description: "Descriptive User-Agent sent to SEC EDGAR, as SEC fair access requires.", consumers: ["data"] },
+  { key: "data.sec.rateLimitPerSecond", type: "ratio", defaultValue: 5, unit: "requests per second", allowedRange: [0.1, 10], description: "SEC EDGAR request rate ceiling; SEC fair access is under 10 per second.", consumers: ["data"] },
+  { key: "data.sec.timeoutMs", type: "count", defaultValue: 20000, unit: "milliseconds", allowedRange: [1000, 120000], description: "SEC EDGAR request timeout.", consumers: ["data"] },
   { key: "data.priceSource", type: "enum", defaultValue: "tiingo", unit: "enum", allowedRange: ["tiingo", "stooq", "manual"], description: "Price provider.", consumers: ["data"] },
   { key: "data.portfolioSource", type: "enum", defaultValue: "real", unit: "enum", allowedRange: ["real", "demo"], description: "Portfolio data source.", consumers: ["data", "guardrails"] },
   { key: "data.backup.enabled", type: "bool", defaultValue: true, unit: "boolean", description: "Enable automatic local backups.", consumers: ["data"] },

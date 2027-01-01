@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Keel API
-  version: 1.3.2
+  version: 1.3.4
   summary: Local-first portfolio policy and earnings-analysis API.
   x-keel-contract-status: frozen
   x-keel-frozen-on: '2026-12-29'
@@ -652,6 +652,34 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /fundamentals/refresh:
+    post:
+      tags: [Classifications]
+      operationId: refreshFundamentals
+      summary: Fetch SEC fundamentals for queued or stale holdings.
+      description: |
+        Local deployments only; non-local is refused with
+        FUNDAMENTALS_REFUSED. Demo mode returns skipped with a reason
+        and never calls SEC. Fresh cached copies are kept, not
+        refetched.
+      responses:
+        '200':
+          description: Refresh summary with per-ticker outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundamentalsRefreshResult'
+              example:
+                provenance: { source: demo, datasetId: demo-portfolio, datasetVersion: '1' }
+                skipped: true
+                reason: Demo mode uses synthetic fundamentals and never calls SEC.
+                fetched: 0
+                cached: 0
+                failed: 0
+                dataGaps: 0
+                outcomes: []
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /classifications/review:
     get:
       tags: [Classifications]
@@ -1128,6 +1156,16 @@ components:
               code: AI_UNAVAILABLE
               message: Ollama is not running.
               details: { fixHint: Start Ollama, then retry. }
+    Forbidden:
+      description: Refused for this deployment, such as a local-only action on a non-local deployment.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: FUNDAMENTALS_REFUSED
+              message: Fundamentals refresh is local-only.
+              details: {}
     ServiceUnavailable:
       description: Service or a required local dependency is unavailable.
       content:
@@ -1586,6 +1624,26 @@ components:
         source: { type: string }
         citationId: { type: [string, 'null'] }
         asOf: { type: [string, 'null'], format: date }
+    FundamentalsRefreshResult:
+      type: object
+      required: [provenance, skipped, reason, fetched, cached, failed, dataGaps, outcomes]
+      properties:
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        skipped: { type: boolean }
+        reason: { type: [string, 'null'] }
+        fetched: { type: integer, minimum: 0 }
+        cached: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        dataGaps: { type: integer, minimum: 0 }
+        outcomes:
+          type: array
+          items:
+            type: object
+            required: [ticker, status, message]
+            properties:
+              ticker: { type: string }
+              status: { type: string, enum: [fetched, cached, failed, data_gap] }
+              message: { type: string }
     ClassificationReviewItem:
       type: object
       required: [reviewId, ticker, currentBucket, confidence, autoAcceptThreshold, evidence, counterEvidence, reason, createdAt]
@@ -1613,7 +1671,7 @@ components:
         promptVersion: { type: [string, 'null'] }
         reason:
           type: string
-          enum: [low_confidence, invalid_ai_output, ai_unavailable, ambiguous_instrument, rule_conflict]
+          enum: [low_confidence, invalid_ai_output, ai_unavailable, ambiguous_instrument, rule_conflict, data_gap, stale_data, pe_near_ceiling, negative_earnings, foreign_filer, model_requested_review]
         aiUnavailableReason: { type: [string, 'null'] }
         fixHint: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }

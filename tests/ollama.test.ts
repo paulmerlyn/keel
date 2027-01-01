@@ -29,7 +29,7 @@ describe("local Ollama request adapter", () => {
     expect(prompt).toContain('"needsReview"');
     expect(prompt).toContain('"rationale"');
     expect(prompt).toContain("trailing P/E 25");
-    expect(promptVersionFor("ai1")).toBe("ai1/v2");
+    expect(promptVersionFor("ai1")).toBe("ai1/v3");
     expect(promptVersionFor("ai2")).toBe("ai2/v2");
 
     const ai2Prompt = await loadSystemPrompt("ai2");

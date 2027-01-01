@@ -13,12 +13,12 @@ const ollamaChatResponseSchema = z.object({
 });
 
 const promptFiles: Record<EvaluationKind, string> = {
-  ai1: "prompts/ai1-classify/v2.md",
+  ai1: "prompts/ai1-classify/v3.md",
   ai2: "prompts/ai2-explain-drift/v2.md",
 };
 
 const promptVersions: Record<EvaluationKind, string> = {
-  ai1: "ai1/v2",
+  ai1: "ai1/v3",
   ai2: "ai2/v2",
 };
 

@@ -279,6 +279,19 @@ else is refused.
 **Ballast** — The steadier part of the portfolio, such as diversifiers and cash,
 that is meant to reduce dependence on one theme.
 
+**Diversifier** — A holding whose primary role is exposure to economic drivers
+materially different from the tech, IT, and AI core. That includes individual
+stocks in defense, shipping, energy, consumer, and financials held for ballast,
+plus country, gold, and bond funds. Sector is evidence for the role, not a rule:
+a durable non-tech compounder held for earnings quality can still be
+`fits_preference` or `quality_expensive`, and a speculative holding stays
+`speculative_tail` whatever its sector.
+
+**SIC code** — The Standard Industrial Classification code the SEC assigns to
+each filer, with a plain-English description. Keel maps the code to a broad
+sector label deterministically and supplies both to AI-1 as evidence. A missing
+SIC is an explicit data gap, never a guessed sector.
+
 **Conformity engine** — The deterministic TypeScript module that computes score,
 violations, and drift from positions plus policy.
 

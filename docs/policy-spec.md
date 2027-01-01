@@ -51,9 +51,19 @@ because the cash cushion matters separately from ballast as a whole.
 | `fits_preference` | Quality companies at a reasonable price: profitable, cash-generative, sensibly valued | A profitable industrial company trading at a modest multiple of earnings |
 | `quality_expensive` | Durable earnings at a rich price: good companies, expensive shares | A dominant software company trading at a high multiple |
 | `speculative_tail` | Speculative positions held for possible large future payoffs, not current earnings | A pre-profit company whose value depends on a future breakthrough |
-| `diversifiers` | Ballast: holdings meant to behave differently from the equity core, including cash and gold-like assets | A broad bond fund, a gold fund, the money-market fund |
+| `diversifiers` | Holdings whose primary role is exposure to economic drivers materially different from the tech, IT, and AI core: individual stocks in defense, shipping, energy, consumer, and financials, plus country, gold, and bond funds. Sector is evidence for the role, not a rule | A defense contractor held for ballast, a broad bond fund, a gold fund, the money-market fund |
 | `cash` (sub-bucket of diversifiers) | Money-market and cash-like holdings: the opportunity and stress cushion | A money-market fund |
 | `unclassified` | Not yet judged; must be temporary | A newly bought holding with mixed signals |
+
+**Diversifiers are a role call, not a sector rule** (decided January 1, 2027).
+The bucket is for holdings whose primary role is exposure to economic drivers
+materially different from the tech, IT, and AI core. That includes individual
+stocks in defense, shipping, energy, consumer, and financials held for ballast,
+not only exchange-traded funds and mutual funds. Sector is evidence for the
+role, never the decision on its own: a durable non-tech compounder held
+primarily for earnings quality can still be `fits_preference` or
+`quality_expensive`. A speculative holding stays `speculative_tail` whatever
+its sector.
 
 Two cross-cutting limits sit above the buckets:
 

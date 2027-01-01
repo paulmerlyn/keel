@@ -18,7 +18,7 @@ import { lookupInstrument } from "./instrument-registry";
 export interface ClassificationDecision {
   ticker: string;
   bucket: BucketId;
-  method: "deterministic_rule" | "registry_hint" | "user_override" | "unclassified";
+  method: "deterministic_rule" | "registry_hint" | "ai" | "user_override" | "unclassified";
   evidence: Array<{ claim: string; source: string }>;
   queued: boolean;
   queueReason?: "ambiguous_instrument" | "rule_conflict";
@@ -79,6 +79,7 @@ export function resolveInstrumentType(
 export function classifyTicker(
   input: ClassificationInput,
   overrideBucket: BucketId | null,
+  aiBucket: BucketId | null = null,
 ): ClassificationDecision {
   if (overrideBucket) {
     return {
@@ -123,6 +124,23 @@ export function classifyTicker(
         ...(resolved.registryNote
           ? [{ claim: resolved.registryNote, source: "instrument_registry" }]
           : []),
+      ],
+      queued: false,
+    };
+  }
+
+  // AI-1 is weaker than a rule or a hint, and stronger than the queue. Only an
+  // auto-accepted AI-1 result reaches here; forced results stay unclassified.
+  if (aiBucket && aiBucket !== "unclassified") {
+    return {
+      ticker: input.ticker,
+      bucket: aiBucket,
+      method: "ai",
+      evidence: [
+        {
+          claim: "AI-1 classified this holding from computed fundamentals facts.",
+          source: "ai1",
+        },
       ],
       queued: false,
     };

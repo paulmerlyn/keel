@@ -46,6 +46,7 @@ const configSchema = z.object({
   }).strict(),
   classification: z.object({
     fitsPreferenceMaxPe: ratio,
+    peCeilingMarginPct: pct,
     autoAcceptConfidence: ratio,
     overridePersistence: z.enum(["until_changed", "expires"]),
     overrideExpiryDays: z.number().int().min(30).max(1095),
@@ -117,6 +118,11 @@ const configSchema = z.object({
   data: z.object({
     refreshCadenceDays: z.record(z.string(), z.number().int().min(0).max(30)),
     stalenessLimitDays: z.record(z.string(), z.number().int().min(0).max(30)),
+    sec: z.object({
+      userAgent: z.string().min(1),
+      rateLimitPerSecond: z.number().min(0.1).max(10),
+      timeoutMs: z.number().int().min(1000).max(120000),
+    }).strict(),
     priceSource: z.enum(["tiingo", "stooq", "manual"]),
     portfolioSource: z.enum(["real", "demo"]),
     backup: z.object({ enabled: z.boolean(), cadence: z.enum(["daily", "weekly"]), keepCount: z.number().int().min(1).max(90), path: z.string().min(1) }).strict(),

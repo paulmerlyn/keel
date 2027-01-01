@@ -181,6 +181,7 @@ strength of evidence, never a probability that a stock rises.
 | Parameter | Type | Default | Allowed range | Effect / consumers |
 | --- | --- | --- | --- | --- |
 | `classification.fitsPreferenceMaxPe` | ratio | 25 (decided Dec 30, 2026) | 5–60 | Trailing P/E ceiling for fits-preference; above it, durable quality is quality-expensive |
+| `classification.peCeilingMarginPct` | pct of the ceiling | 10 | 0–50 | A trailing P/E within this share of the ceiling forces review regardless of model confidence |
 | `classification.autoAcceptConfidence` | ratio | 0.65 | 0.50–0.95 | Below this, an AI-1 result goes to the review queue |
 | `classification.overridePersistence` | enum | `until_changed` | `until_changed`, `expires` | Whether user overrides ever lapse |
 | `classification.overrideExpiryDays` | days | 365 | 30–1095 | Expiry period when persistence is `expires` |

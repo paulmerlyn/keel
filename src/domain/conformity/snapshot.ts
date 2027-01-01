@@ -9,6 +9,7 @@ import {
   type ClassificationDecision,
 } from "./classification";
 import { lookupInstrument } from "./instrument-registry";
+import { persistAi1Outcomes, runAi1Pipeline } from "./ai1-pipeline";
 import {
   evaluate,
   type BucketConformity,
@@ -128,6 +129,24 @@ export function applyInstrumentRegistry(database: KeelDatabase): number {
  * Load the latest committed positions for a dataset and attach a bucket to
  * each, applying override > deterministic rule > review queue.
  */
+/**
+ * Auto-accepted AI-1 classifications, keyed by ticker. Only rows with method
+ * 'ai' and a real bucket count; forced results stay unclassified and queued.
+ */
+export function currentAiClassifications(
+  database: KeelDatabase,
+  datasetId: string,
+): Map<string, BucketId> {
+  const rows = database.db
+    .prepare(
+      `SELECT ticker, bucket_id FROM classifications
+       WHERE dataset_id = ? AND effective_to IS NULL AND method = 'ai'
+         AND bucket_id <> 'unclassified'`,
+    )
+    .all(datasetId) as Array<{ ticker: string; bucket_id: BucketId }>;
+  return new Map(rows.map((row) => [row.ticker, row.bucket_id]));
+}
+
 export function loadEnginePositions(
   database: KeelDatabase,
   datasetId: string,
@@ -152,6 +171,7 @@ export function loadEnginePositions(
   }>;
 
   const overrides = currentOverrides(database, datasetId);
+  const aiBuckets = currentAiClassifications(database, datasetId);
   const queued = new Set<string>();
   const positions: EnginePosition[] = [];
   const decisions: ClassificationDecision[] = [];
@@ -161,6 +181,7 @@ export function loadEnginePositions(
     const decision = classifyTicker(
       { ticker: row.ticker, instrumentType: row.instrument_type },
       override?.bucket ?? null,
+      aiBuckets.get(row.ticker) ?? null,
     );
     if (decision.queued) queued.add(row.ticker);
     decisions.push(decision);
@@ -223,6 +244,9 @@ export interface CreateSnapshotOptions {
   compareToSnapshotId?: string | null;
   now?: string;
   root?: string;
+  /** Skip the AI-1 model call; used by tests and by eval mode. */
+  skipAi1?: boolean;
+  fetchImpl?: typeof fetch;
 }
 
 /**
@@ -431,6 +455,20 @@ export async function createSnapshot(
     // A caller may supply a temporary directory with no config of its own.
     config = await loadSeedConfig(process.cwd());
   }
+
+  // AI-1 runs before the snapshot so its auto-accepted results are part of the
+  // conformity calculation. It only touches holdings that reach its stage.
+  const now = options.now ?? new Date().toISOString();
+  const outcomes = await runAi1Pipeline(database, {
+    datasetId: options.datasetId,
+    policy: config,
+    root,
+    now,
+    fetchImpl: options.fetchImpl,
+    skipModel: options.skipAi1,
+  });
+  persistAi1Outcomes(database, options.datasetId, outcomes, config, now);
+
   return createSnapshotSync(database, { ...options, policy: config });
 }
 

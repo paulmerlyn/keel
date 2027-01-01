@@ -93,6 +93,10 @@ export class KeelDatabase {
   constructor(options: KeelDatabaseOptions = {}) {
     this.db = new DatabaseSync(options.filename ?? "data/keel.db");
     this.dataSource = options.dataSource ?? "real";
+    // Wait for a competing writer instead of failing immediately. Two requests
+    // can open the same file at once, and switching to WAL needs a brief
+    // exclusive lock.
+    this.db.exec("PRAGMA busy_timeout = 5000;");
     this.db.exec("PRAGMA foreign_keys = ON;");
     if (options.filename !== ":memory:") {
       this.db.exec("PRAGMA journal_mode = WAL;");
@@ -331,6 +335,15 @@ export class KeelDatabase {
          WHERE p.dataset_id = 'demo-portfolio'`,
       )
       .all() as Array<{ ticker: string; instrument_type: string | null }>;
+
+    // Demo mode uses synthetic fundamentals only and never calls SEC.
+    const { seedDemoFundamentals } = await import("@/domain/fundamentals/demo");
+    seedDemoFundamentals(
+      this,
+      tickers.map((row) => row.ticker),
+      now.slice(0, 10),
+      now,
+    );
 
     for (const row of tickers) {
       const decision = classifyTicker(

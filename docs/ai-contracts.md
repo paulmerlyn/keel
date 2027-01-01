@@ -187,20 +187,56 @@ The gateway supplies computed/supplied facts only. Example dummy input:
   "instrumentType": "us_operating_company",
   "themes": ["consumer_platform"],
   "facts": [
-    { "factId": "fact_demo_profitability", "label": "profitability", "value": "negative free cash flow in dummy fixture", "asOf": "2027-01-15" },
-    { "factId": "fact_demo_growth", "label": "revenue growth", "value": "30% year over year in dummy fixture", "asOf": "2027-01-15" }
+    {
+      "factId": "fact_demo_profitability",
+      "label": "profitability",
+      "value": "negative free cash flow in dummy fixture",
+      "asOf": "2027-01-15"
+    },
+    {
+      "factId": "fact_demo_growth",
+      "label": "revenue growth",
+      "value": "30% year over year in dummy fixture",
+      "asOf": "2027-01-15"
+    },
+    {
+      "factId": "fact_sector",
+      "label": "broad sector",
+      "value": "healthcare",
+      "asOf": "2027-01-15"
+    },
+    {
+      "factId": "fact_industry",
+      "label": "industry description",
+      "value": "Example Biological Products",
+      "asOf": "2027-01-15"
+    }
   ],
-  "allowedBuckets": ["fits_preference", "quality_expensive", "diversifiers", "speculative_tail", "cash", "unclassified"],
+  "allowedBuckets": [
+    "fits_preference",
+    "quality_expensive",
+    "diversifiers",
+    "speculative_tail",
+    "cash",
+    "unclassified"
+  ],
   "bucketDefinitions": {
     "fits_preference": "Durable earnings at a reasonable price.",
     "quality_expensive": "Durable or improving earnings with a higher multiple.",
-    "diversifiers": "Ballast or non-correlated exposure.",
+    "diversifiers": "Holdings whose primary role is exposure to economic drivers materially different from the tech, IT, and AI core: individual stocks in defense, shipping, energy, consumer, and financials, plus country, gold, and bond funds. Sector is evidence for the role, not a rule.",
     "speculative_tail": "Unprofitable, binary, or option-value holdings kept small by policy.",
     "cash": "Cash and money-market funds.",
     "unclassified": "Use only when evidence is insufficient; this sends the holding to review."
   }
 }
 ```
+
+`fact_sector` is a broad sector label derived deterministically from the SEC's
+Standard Industrial Classification (SIC) code. `fact_industry` is the SEC's own
+SIC description. A filer with no SIC code, such as a fund or a foreign filer
+without one, produces an explicit data gap for both facts rather than a guessed
+sector. Sector is evidence for a holding's role, never a bucket decision on its
+own.
 
 Do not include position size, account label, or balance unless a future contract
 explicitly requires it and the data-boundary check allows it. Bucket identity
@@ -216,11 +252,25 @@ question, not a classification fact.
   "title": "AI-1 bucket classification output v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["bucket", "confidence", "evidence", "counterEvidence", "needsReview", "rationale"],
+  "required": [
+    "bucket",
+    "confidence",
+    "evidence",
+    "counterEvidence",
+    "needsReview",
+    "rationale"
+  ],
   "properties": {
     "bucket": {
       "type": "string",
-      "enum": ["fits_preference", "quality_expensive", "diversifiers", "speculative_tail", "cash", "unclassified"]
+      "enum": [
+        "fits_preference",
+        "quality_expensive",
+        "diversifiers",
+        "speculative_tail",
+        "cash",
+        "unclassified"
+      ]
     },
     "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
     "evidence": {
@@ -271,10 +321,16 @@ Valid dummy output:
   "bucket": "speculative_tail",
   "confidence": 0.52,
   "evidence": [
-    { "claim": "Fictional DEMO has negative free cash flow in the dummy fixture.", "factIds": ["fact_demo_profitability"] }
+    {
+      "claim": "Fictional DEMO has negative free cash flow in the dummy fixture.",
+      "factIds": ["fact_demo_profitability"]
+    }
   ],
   "counterEvidence": [
-    { "claim": "Fictional DEMO revenue is growing quickly in the dummy fixture.", "factIds": ["fact_demo_growth"] }
+    {
+      "claim": "Fictional DEMO revenue is growing quickly in the dummy fixture.",
+      "factIds": ["fact_demo_growth"]
+    }
   ],
   "needsReview": true,
   "rationale": "Loss-making growth fits the speculative tail better than quality buckets, but confidence is low."
@@ -301,20 +357,61 @@ Example dummy input:
 {
   "snapshotId": "snap_demo_001",
   "asOf": "2027-01-15T21:00:00Z",
-  "provenance": { "source": "demo", "datasetId": "demo-portfolio", "datasetVersion": "1" },
+  "provenance": {
+    "source": "demo",
+    "datasetId": "demo-portfolio",
+    "datasetVersion": "1"
+  },
   "profileVersion": 1,
   "facts": [
-    { "factId": "score", "label": "conformity score", "value": 98.0, "unit": "score" },
-    { "factId": "tail_weight_pct", "label": "speculative tail weight", "value": 9.0, "unit": "pct" },
-    { "factId": "tail_max_pct", "label": "speculative tail cap", "value": 10.0, "unit": "pct" },
-    { "factId": "tail_headroom_pp", "label": "speculative tail headroom", "value": 1.0, "unit": "pp" },
-    { "factId": "unclassified_ticker", "label": "unclassified holding", "value": "DEMO", "unit": "ticker" }
+    {
+      "factId": "score",
+      "label": "conformity score",
+      "value": 98.0,
+      "unit": "score"
+    },
+    {
+      "factId": "tail_weight_pct",
+      "label": "speculative tail weight",
+      "value": 9.0,
+      "unit": "pct"
+    },
+    {
+      "factId": "tail_max_pct",
+      "label": "speculative tail cap",
+      "value": 10.0,
+      "unit": "pct"
+    },
+    {
+      "factId": "tail_headroom_pp",
+      "label": "speculative tail headroom",
+      "value": 1.0,
+      "unit": "pp"
+    },
+    {
+      "factId": "unclassified_ticker",
+      "label": "unclassified holding",
+      "value": "DEMO",
+      "unit": "ticker"
+    }
   ],
   "violations": [
-    { "rule": "unclassified_max", "positions": ["DEMO"], "distancePp": 1.0, "pointsLost": 2.0 }
+    {
+      "rule": "unclassified_max",
+      "positions": ["DEMO"],
+      "distancePp": 1.0,
+      "pointsLost": 2.0
+    }
   ],
   "drift": [
-    { "bucket": "fits_preference", "totalPp": 1.0, "pricePp": 0.8, "tradePp": 0.0, "incomePp": 0.2, "reclassificationPp": 0.0 }
+    {
+      "bucket": "fits_preference",
+      "totalPp": 1.0,
+      "pricePp": 0.8,
+      "tradePp": 0.0,
+      "incomePp": 0.2,
+      "reclassificationPp": 0.0
+    }
   ]
 }
 ```
@@ -345,7 +442,18 @@ Example dummy input:
         "properties": {
           "factId": { "type": "string" },
           "value": { "type": "number" },
-          "unit": { "type": "string", "enum": ["score", "pct", "pp", "usd_cents", "count", "days", "ratio"] }
+          "unit": {
+            "type": "string",
+            "enum": [
+              "score",
+              "pct",
+              "pp",
+              "usd_cents",
+              "count",
+              "days",
+              "ratio"
+            ]
+          }
         }
       }
     }
@@ -370,7 +478,13 @@ Valid dummy output:
 ```json
 {
   "text": "Score 98.0. The speculative tail is 9.0%, leaving 1.0 percentage point of headroom under the 10.0% cap. DEMO is unclassified, which is the violation to resolve.",
-  "citedFactIds": ["score", "tail_weight_pct", "tail_headroom_pp", "tail_max_pct", "unclassified_ticker"],
+  "citedFactIds": [
+    "score",
+    "tail_weight_pct",
+    "tail_headroom_pp",
+    "tail_max_pct",
+    "unclassified_ticker"
+  ],
   "numbersUsed": [
     { "factId": "score", "value": 98.0, "unit": "score" },
     { "factId": "tail_weight_pct", "value": 9.0, "unit": "pct" },

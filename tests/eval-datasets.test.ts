@@ -16,6 +16,12 @@ describe("evaluation dataset loader", () => {
         datasetVersion: "ai1-labels-v1",
       }),
       expect.objectContaining({
+        kind: "ai1",
+        total: 4,
+        splits: { dev: 2, held_out: 2 },
+        datasetVersion: "ai1-labels-v2",
+      }),
+      expect.objectContaining({
         kind: "ai2",
         total: 20,
         splits: { dev: 14, held_out: 6 },

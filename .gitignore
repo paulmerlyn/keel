@@ -151,6 +151,7 @@ demo-artifacts/
 artifact-scan-output/
 guardrail-output/
 eval-runs/
+eval-local/
 playwright-report/
 test-results/
 blob-report/

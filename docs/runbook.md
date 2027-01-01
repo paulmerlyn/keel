@@ -169,7 +169,7 @@ npm run eval:run -- --model qwen3.5:9b --split held_out
 ```
 
 The runner calls only `http://localhost:11434`, uses synthetic AI-1/AI-2 cases
-and the pinned v2 prompts (`ai1/v2`, `ai2/v2`). AI-1 uses `ai1-labels-v1`;
+and the pinned v3 prompts (`ai1/v3`, `ai2/v2`). AI-1 uses `ai1-labels-v1`;
 AI-2 uses `ai2-labels-v2` from `ai2-explanation-v2.jsonl`. It records JSON plus
 a Markdown summary in the gitignored `eval-runs/` directory. Reports include per-case and per-suite latency, schema
 validation, and the suite-specific scoring results. A poor model score is a
@@ -358,9 +358,17 @@ import, accounts, instruments, and positions in one transaction.
 
 The home page shows the latest conformity snapshot: score, bucket weights
 against their bands, violations ranked by severity with named positions, and
-the review queue count. `/review` lists holdings awaiting a bucket decision;
-choosing a bucket and giving a reason stores an override and recomputes
-conformity.
+the review queue count. `/review` is the Holdings page: a "Needs your decision"
+section lists holdings awaiting a bucket decision, and an "All holdings"
+section lists every aggregated holding with its bucket, classification method,
+and fundamentals status. Choosing a bucket and giving a reason stores an
+override and recomputes conformity. When a local AI-1 eval report exists, an
+inspection section shows Paul's label beside AI-1's answer, including rejected
+outputs, the exact numbers that failed verification, and the supplied fact
+values. Inspection is gated: it is only read when the deployment is local and
+the data source is real, and only a report whose dataset matches the active one
+is displayed. A disagreement is inspection material, never an instruction to
+change Paul's label.
 
 - Classification order is override > deterministic instrument rule > review
   queue. No AI-1 calls and no fundamentals fetching in this step.
@@ -439,3 +447,92 @@ displays tomorrow's date.
 Contract 1.3.0 (ADR 0009) types `ConformitySnapshot.asOf` as `format: date` and
 requires `computedAt` as a `date-time`. The conformity endpoints return both.
 Clients must not parse snapshot `asOf` as a timestamp.
+
+### Fundamentals and AI-1 classification
+
+Step 7 adds SEC fundamentals and AI-1 classification, still TypeScript-only.
+
+**SEC fetch.** `src/domain/fundamentals/sec.ts` resolves a ticker to a CIK from
+SEC's public ticker file, then fetches companyfacts XBRL from data.sec.gov. No
+API key. The User-Agent, rate ceiling, and timeout come from `data.sec.*` in
+configuration; SEC fair access is under ten requests per second. Responses are
+cached in the `fundamentals` table with a fetched-at timestamp. The cache is
+auditable data, not Redis. Demo mode never calls SEC: it seeds synthetic
+fundamentals from `src/domain/fundamentals/demo.ts`.
+
+**Cache pruning.** A full companyfacts payload carries hundreds of concepts and
+every historical period, which grew the local database to roughly 108 MB after
+40 holdings. `src/domain/fundamentals/prune.ts` keeps an explicit allow-list of
+concepts and a bounded number of distinct periods per concept, preserving
+units, period dates, form, and accession references. The bound counts distinct
+period ends, so duplicate and restated filings cannot consume the budget; the
+most recent accession wins for a restated period. US GAAP, IFRS, and `dei`
+taxonomies are retained, so a foreign filer's partial evidence is kept rather
+than discarded. Fact computation still reads US GAAP only, so a foreign filer
+remains an explicit data gap. Each cached row records the pruning version that
+produced it; a row from an older version is refetched on the next refresh.
+
+**Fact computation.** `src/domain/fundamentals/facts.ts` computes every number
+AI-1 sees: trailing-twelve-month net income, operating cash flow, revenue,
+diluted EPS, total debt, cash, and trailing P/E from the latest imported share
+price. Each fact carries an ID, value, unit, period, and source filing
+reference. A missing or ambiguous concept produces an explicit data-gap fact,
+never a guessed zero. A stale price is flagged, never silently reused.
+
+Trailing-twelve-month figures are built from the filings rather than taken from
+the latest annual report. Entries are classified by period duration (a quarter
+is roughly 80 to 100 days, an annual period roughly 300 to 400 days, anything
+between is year-to-date), filtered by unit so dollars and per-share figures are
+never merged, and deduplicated so the latest accession wins for a restated
+period. TTM is four contiguous discrete quarters when the data supports it,
+otherwise the latest annual plus the current year-to-date span minus the
+prior-year year-to-date span. When neither is available the fact is an explicit
+data gap. Each fact records the period start and end it actually covers.
+
+**Sector evidence.** `src/domain/fundamentals/sic.ts` maps the SEC's Standard
+Industrial Classification code to a broad sector label deterministically. The
+SIC code and description are fetched from SEC submissions during a fundamentals
+refresh and cached alongside the payload. AI-1 receives `fact_sector` and
+`fact_industry`; a filer with no SIC code, such as a fund or a foreign filer
+without one, produces an explicit data gap rather than a guessed sector. Sector
+is evidence for a holding's role, never a bucket decision on its own.
+
+**AI-1 gateway.** `src/domain/conformity/ai1.ts` calls the fast model with
+prompt `ai1/v3`, injecting `classification.fitsPreferenceMaxPe` from
+configuration. Output is validated against the AI-1 contract: schema, bucket
+enum, every cited fact ID exists, and no number appears in evidence text that
+was not supplied. Invalid output is rejected, regenerated once, then queued for
+review with the failure recorded. AI-1 is never called without computed facts.
+
+**Pipeline placement.** Override wins first, then deterministic rule, then
+registry hint, then AI-1, then the review queue. Deterministic review forcing
+applies regardless of model confidence: data gaps, stale fundamentals or price,
+a P/E within the configured margin of the ceiling, negative or distorted
+earnings, a foreign filer, or confidence below
+`classification.autoAcceptConfidence`. Auto-accepted results store method `ai`
+with model, prompt version, confidence, and cited fact IDs.
+
+**Evaluation against Paul's labels.** `npm run eval:ai1-local -- --dataset
+<datasetId>` runs AI-1 over holdings Paul has labeled and reports agreement by
+bucket. It changes no stored classification and writes its report to
+`eval-local/`, which is gitignored. Paul's labels are ground truth; a
+disagreement is a prompt, fact, or policy question, never an automatic label
+change.
+
+**Refreshing fundamentals.** The dashboard's "Refresh fundamentals" button
+calls `POST /api/v1/fundamentals/refresh`, which fetches SEC data for every
+operating-company holding whose fundamentals are missing or older than
+`data.refreshCadenceDays.fundamentals`, regardless of how it was classified or
+whether it is still queued. Money-market, bond, gold, and generic ETF
+instruments are excluded: they have no company fundamentals to fetch. Requests
+respect `data.sec.rateLimitPerSecond`. The response summarises what happened as
+counts (fetched, cached, failed, data gaps) plus a per-ticker outcome list. A
+foreign filer or an unresolvable ticker reports as a data gap, never a silent
+skip. Demo mode never calls SEC: the button is replaced by a note that the demo
+uses synthetic fundamentals, and the route returns `skipped: true` with a
+reason.
+
+**P/E ceiling margin.** `classification.peCeilingMarginPct` (default 10, range
+0–50) is the share of `classification.fitsPreferenceMaxPe` within which a
+trailing P/E forces review regardless of model confidence. A margin of 0
+disables the check.

@@ -1,5 +1,6 @@
 import type { SnapshotRecord } from "@/domain/conformity/snapshot";
 import { RunConformityButton } from "./run-conformity-button";
+import { RefreshFundamentalsButton } from "./refresh-fundamentals-button";
 
 function formatUsd(cents: number): string {
   return (cents / 100).toLocaleString("en-US", {
@@ -76,6 +77,7 @@ export function Dashboard({
           </ul>
         ) : null}
         <RunConformityButton />
+        <RefreshFundamentalsButton demo={snapshot.provenance.source === "demo"} />
       </section>
 
       <section className="rounded-2xl border border-emerald-900/10 bg-white p-6">
@@ -131,14 +133,19 @@ export function Dashboard({
       </section>
 
       <section className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-        <h2 className="text-lg font-semibold text-[#17231f]">Review queue</h2>
+        <h2 className="text-lg font-semibold text-[#17231f]">Holdings</h2>
         <p className="mt-2 text-sm text-[#52615b]">
           {reviewCount === 0
             ? "No holdings are waiting for a bucket decision."
             : `${reviewCount} ${reviewCount === 1 ? "holding is" : "holdings are"} waiting for a bucket decision.`}
         </p>
         <a className="mt-3 inline-block text-sm font-semibold text-emerald-800 underline" href="/review">
-          Review holdings
+          Holdings
+          {reviewCount > 0 ? (
+            <span className="ml-2 rounded-full bg-emerald-800 px-2 py-0.5 text-xs font-semibold text-white">
+              {reviewCount}
+            </span>
+          ) : null}
         </a>
       </section>
     </div>
