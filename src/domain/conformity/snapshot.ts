@@ -6,6 +6,7 @@ import {
   currentOverrides,
   instrumentsForDataset,
   resolveInstrumentType,
+  type ClassificationDecision,
 } from "./classification";
 import { lookupInstrument } from "./instrument-registry";
 import {
@@ -130,7 +131,7 @@ export function applyInstrumentRegistry(database: KeelDatabase): number {
 export function loadEnginePositions(
   database: KeelDatabase,
   datasetId: string,
-): { positions: EnginePosition[]; queued: string[] } {
+): { positions: EnginePosition[]; queued: string[]; decisions: ClassificationDecision[] } {
   const rows = database.db
     .prepare(
       `SELECT p.ticker AS ticker, p.account_id AS account_id,
@@ -153,6 +154,7 @@ export function loadEnginePositions(
   const overrides = currentOverrides(database, datasetId);
   const queued = new Set<string>();
   const positions: EnginePosition[] = [];
+  const decisions: ClassificationDecision[] = [];
 
   for (const row of rows) {
     const override = overrides.get(row.ticker) ?? null;
@@ -161,6 +163,7 @@ export function loadEnginePositions(
       override?.bucket ?? null,
     );
     if (decision.queued) queued.add(row.ticker);
+    decisions.push(decision);
     let themes: string[] = [];
     try {
       const parsed = JSON.parse(row.themes_json) as unknown;
@@ -179,7 +182,7 @@ export function loadEnginePositions(
     });
   }
 
-  return { positions, queued: [...queued] };
+  return { positions, queued: [...queued], decisions };
 }
 
 /**

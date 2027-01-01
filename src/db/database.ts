@@ -30,6 +30,15 @@ function demoInstrumentType(name: string): string {
 }
 
 /**
+ * The bucket a demo fixture position belongs in. The fixture states it
+ * explicitly because the demo has no fundamentals data, so the deterministic
+ * rules alone would leave every operating company unclassified.
+ */
+function demoBucket(position: { bucket?: string }): string {
+  return position.bucket ?? "unclassified";
+}
+
+/**
  * A stable, collision-free demo ticker. Truncating the name alone made
  * "Example Company A" and "Example Company B" collide, so the trailing
  * letter is kept.
@@ -182,7 +191,10 @@ export class KeelDatabase {
     const fixture = JSON.parse(fixtureText) as {
       provenance: { source: "demo"; datasetId: string; datasetVersion: string };
       name: string;
-      accounts: Array<{ name: string; positions: Array<{ name: string; weightPct: number }> }>;
+      accounts: Array<{
+        name: string;
+        positions: Array<{ name: string; weightPct: number; bucket?: string }>;
+      }>;
     };
     if (fixture.provenance.source !== "demo") {
       throw new Error("Demo database refused a non-demo fixture provenance.");
@@ -293,6 +305,25 @@ export class KeelDatabase {
     const config = await loadSeedConfig(root);
     const now = new Date().toISOString();
 
+    // The fixture states each position's bucket, because the demo has no
+    // fundamentals data and the deterministic rules alone would leave every
+    // operating company unclassified.
+    const fixtureText = await readFile(
+      path.join(root, "fixtures/demo/demo-portfolio.json"),
+      "utf8",
+    );
+    const fixture = JSON.parse(fixtureText) as {
+      accounts: Array<{
+        positions: Array<{ name: string; weightPct: number; bucket?: string }>;
+      }>;
+    };
+    const bucketByTicker = new Map<string, string>();
+    for (const account of fixture.accounts) {
+      for (const position of account.positions) {
+        bucketByTicker.set(demoTicker(position.name), demoBucket(position));
+      }
+    }
+
     const tickers = this.db
       .prepare(
         `SELECT DISTINCT p.ticker AS ticker, i.instrument_type AS instrument_type
@@ -306,6 +337,34 @@ export class KeelDatabase {
         { ticker: row.ticker, instrumentType: row.instrument_type },
         null,
       );
+      // A deterministic rule or a registry hint wins where it applies.
+      // Otherwise the fixture's stated bucket stands in for the fundamentals
+      // the demo does not have, recorded as a demo override so the stored
+      // method is truthful.
+      const fixtureBucket = bucketByTicker.get(row.ticker);
+      const usesFixture = decision.method === "unclassified" && fixtureBucket !== undefined;
+      const bucket = usesFixture ? fixtureBucket : decision.bucket;
+      const method = usesFixture ? "user_override" : decision.method;
+
+      if (usesFixture) {
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO classification_overrides(
+              override_id, dataset_id, ticker, bucket_id, reason, previous_bucket_id,
+              previous_ai_bucket_id, previous_ai_confidence, remember_as_eval_label,
+              effective_from, expires_at, superseded_at, created_at
+            ) VALUES (?, 'demo-portfolio', ?, ?, ?, NULL, NULL, NULL, 0, ?, NULL, NULL, ?)`,
+          )
+          .run(
+            `ovr_demo_${row.ticker}`,
+            row.ticker,
+            bucket,
+            "Demo fixture bucket; the demo has no fundamentals data.",
+            now,
+            now,
+          );
+      }
+
       this.db
         .prepare(
           `INSERT OR IGNORE INTO classifications(
@@ -317,14 +376,14 @@ export class KeelDatabase {
         .run(
           `cls_demo_${row.ticker}`,
           row.ticker,
-          decision.bucket,
-          decision.method,
+          bucket,
+          method,
           JSON.stringify(decision.evidence),
           now,
           now,
         );
 
-      if (decision.queued) {
+      if (decision.method === "unclassified" && fixtureBucket === undefined) {
         this.db
           .prepare(
             `INSERT OR IGNORE INTO classification_review_queue(

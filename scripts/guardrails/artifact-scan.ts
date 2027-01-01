@@ -10,25 +10,11 @@ export interface ScanHit {
     | "secret-like string";
 }
 
-const allowedDemoMarkers = [
-  "demo-portfolio",
-  "Example Demo Portfolio",
-  "Example Company A",
-  "Example Company B",
-];
-
 function isBinary(buffer: Buffer): boolean {
   return buffer.includes(0);
 }
 
 export function findArtifactHits(file: string, contents: string): ScanHit[] {
-  if (
-    allowedDemoMarkers.some((marker) => contents.includes(marker))
-  ) {
-    const allowListed = true;
-    void allowListed;
-  }
-
   const hits: ScanHit[] = [];
   const datasetIds = [...contents.matchAll(/["']datasetId["']\s*:\s*["']([^"']+)["']|datasetId\s*:\s*["']([^"']+)["']|datasetId\s*=\s*["']?([a-zA-Z][a-zA-Z0-9_-]*)/gi)].map((match) => match[1] ?? match[2] ?? match[3]);
   if (datasetIds.some((datasetId) => !datasetId?.startsWith("demo-") && !datasetId?.startsWith("demo_") && datasetId !== "demo-portfolio")) {

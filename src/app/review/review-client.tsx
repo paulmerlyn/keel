@@ -14,9 +14,30 @@ export interface QueueItem {
 }
 
 export interface ReviewProgress {
-  labeled: number;
   total: number;
+  manualLabels: number;
+  deterministic: number;
+  registryHints: number;
+  ai: number;
+  unclassified: number;
   classifiedWeightPct: number;
+}
+
+/**
+ * Plain-English progress. When nothing is waiting it says so, rather than
+ * reporting a manual-label count that reads like unfinished work.
+ */
+function progressSummary(progress: ReviewProgress): string {
+  if (progress.total === 0) return "No holdings are stored yet.";
+  const parts = [
+    `${progress.manualLabels} by you`,
+    `${progress.deterministic} by rule`,
+    ...(progress.registryHints > 0 ? [`${progress.registryHints} by registry hint`] : []),
+  ].join(", ");
+  if (progress.unclassified === 0) {
+    return `All ${progress.total} holdings are classified: ${parts}.`;
+  }
+  return `${progress.unclassified} of ${progress.total} holdings still need a bucket. ${parts}.`;
 }
 
 const BUCKETS = [
@@ -77,8 +98,10 @@ export function ReviewClient({
   return (
     <>
       <p className="mt-6 text-sm font-medium text-[#17231f]">
-        {progress.labeled} of {progress.total} labeled,{" "}
-        {progress.classifiedWeightPct.toFixed(0)}% of portfolio weight classified
+        {progressSummary(progress)}{" "}
+        <span className="font-normal text-[#52615b]">
+          {progress.classifiedWeightPct.toFixed(0)}% of portfolio weight classified.
+        </span>
       </p>
 
       {message ? (

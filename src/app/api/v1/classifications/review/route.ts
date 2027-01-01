@@ -1,6 +1,7 @@
 import { getEnvironment } from "@/config/environment";
 import { isSafeDeployment } from "@/guardrails/deployment";
 import { openKeelDatabase } from "@/db/database";
+import { reviewProgress } from "@/domain/conformity/review-progress";
 
 export const dynamic = "force-dynamic";
 
@@ -77,18 +78,6 @@ export async function GET(): Promise<Response> {
       instrument_name: string | null;
     }>;
 
-    const classifiedRows = database.db
-      .prepare(
-        `SELECT c.ticker AS ticker
-         FROM classifications c
-         WHERE c.dataset_id = ? AND c.effective_to IS NULL AND c.bucket_id <> 'unclassified'`,
-      )
-      .all(activeDataset) as Array<{ ticker: string }>;
-    const classifiedTickers = new Set(classifiedRows.map((row) => row.ticker));
-    const classifiedValue = valueRows
-      .filter((row) => classifiedTickers.has(row.ticker))
-      .reduce((sum, row) => sum + row.value, 0);
-
     const provenanceRow = database.db
       .prepare("SELECT source, dataset_version FROM datasets WHERE dataset_id = ?")
       .get(activeDataset) as { source: "real" | "demo"; dataset_version: string } | undefined;
@@ -99,11 +88,7 @@ export async function GET(): Promise<Response> {
         datasetId: activeDataset,
         datasetVersion: provenanceRow?.dataset_version ?? "1",
       },
-      progress: {
-        labeled: classifiedTickers.size,
-        total: valueRows.length,
-        classifiedWeightPct: totalValue > 0 ? (classifiedValue / totalValue) * 100 : 0,
-      },
+      progress: reviewProgress(database, activeDataset),
       queue: rows
         .map((row) => {
           const value = valueByTicker.get(row.ticker) ?? 0;

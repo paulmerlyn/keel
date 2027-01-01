@@ -29,7 +29,23 @@ export interface RegistryEntry {
   instrumentType: RegistryInstrumentType;
   /** Why this type is known, shown as classification evidence. */
   note: string;
+  /**
+   * Optional bucket hint for a symbol whose type alone does not decide a
+   * bucket. A hint is a per-symbol policy choice, not a typing fix: it is
+   * weaker than a deterministic rule and weaker than Paul's override, and it
+   * is recorded with its own method so the audit trail never claims a rule
+   * or a manual label fired.
+   */
+  bucketHint?: RegistryBucketHint;
 }
+
+/** Bucket ids a registry hint may name. Never "unclassified". */
+export type RegistryBucketHint =
+  | "fits_preference"
+  | "quality_expensive"
+  | "diversifiers"
+  | "speculative_tail"
+  | "cash";
 
 /**
  * Well-known cash-like and fund instruments. Symbols are matched exactly,
@@ -72,6 +88,12 @@ export const INSTRUMENT_REGISTRY: RegistryEntry[] = [
   { symbol: "VXUS", name: "Vanguard Total International Stock ETF", instrumentType: "etf", note: "International equity exchange-traded fund." },
   { symbol: "VEA", name: "Vanguard FTSE Developed Markets ETF", instrumentType: "etf", note: "International equity exchange-traded fund." },
   { symbol: "VWO", name: "Vanguard FTSE Emerging Markets ETF", instrumentType: "etf", note: "Emerging-market equity exchange-traded fund." },
+
+  // Sector and country equity ETFs. Typed only: no deterministic bucket rule
+  // applies to a generic equity ETF. EWY and XAR carry a bucket hint, which is
+  // a per-symbol policy choice, not a typing fix.
+  { symbol: "EWY", name: "iShares MSCI South Korea ETF", instrumentType: "etf", note: "Country equity exchange-traded fund.", bucketHint: "diversifiers" },
+  { symbol: "XAR", name: "SPDR S&P Aerospace & Defense ETF", instrumentType: "etf", note: "Sector equity exchange-traded fund.", bucketHint: "diversifiers" },
 ];
 
 const registryBySymbol = new Map(

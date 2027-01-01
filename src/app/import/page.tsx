@@ -163,7 +163,8 @@ export default function ImportPage() {
         {preview ? (
           <div className="mt-8 space-y-6">
             <div className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-              <h2 className="text-lg font-semibold text-[#17231f]">Preview {preview.importId}</h2>
+              <h2 className="text-lg font-semibold text-[#17231f]">Import preview</h2>
+              <p className="mt-1 text-xs text-[#65716c]">Preview ID: {preview.importId}</p>
               <p className="mt-1 text-sm text-[#52615b]">
                 Provenance: {preview.provenance.source} / {preview.provenance.datasetId} v
                 {preview.provenance.datasetVersion}
@@ -285,9 +286,11 @@ export default function ImportPage() {
           <div className="mt-8 rounded-2xl border border-emerald-300 bg-emerald-50 p-6">
             <h2 className="text-lg font-semibold text-[#17231f]">Import committed</h2>
             <p className="mt-2 text-sm text-[#52615b]">
-              {result.importId} stored {result.positionsStored} positions as of {result.asOf}.
+              {result.positionsStored} positions stored as of {result.asOf}.
             </p>
-            <p className="mt-1 text-xs text-[#65716c]">Audit ID: {result.auditId}</p>
+            <p className="mt-1 text-xs text-[#65716c]">
+              Import ID: {result.importId} · Audit ID: {result.auditId}
+            </p>
           </div>
         ) : null}
       </section>

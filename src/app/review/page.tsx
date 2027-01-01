@@ -1,5 +1,6 @@
 import { getEnvironment } from "@/config/environment";
 import { openKeelDatabase } from "@/db/database";
+import { reviewProgress } from "@/domain/conformity/review-progress";
 import { ReviewClient, type QueueItem, type ReviewProgress } from "./review-client";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,15 @@ export default async function ReviewPage() {
   const environment = getEnvironment();
   const database = await openKeelDatabase({ dataSource: environment.KEEL_DATA_SOURCE });
   let queue: QueueItem[] = [];
-  let progress: ReviewProgress = { labeled: 0, total: 0, classifiedWeightPct: 0 };
+  let progress: ReviewProgress = {
+    total: 0,
+    manualLabels: 0,
+    deterministic: 0,
+    registryHints: 0,
+    ai: 0,
+    unclassified: 0,
+    classifiedWeightPct: 0,
+  };
   try {
     const activeDataset = datasetIdFor(environment);
 
@@ -65,23 +74,7 @@ export default async function ReviewPage() {
       // Largest holdings first.
       .sort((left, right) => right.valueUsdCents - left.valueUsdCents);
 
-    const classifiedRows = database.db
-      .prepare(
-        `SELECT c.ticker AS ticker
-         FROM classifications c
-         WHERE c.dataset_id = ? AND c.effective_to IS NULL AND c.bucket_id <> 'unclassified'`,
-      )
-      .all(activeDataset) as Array<{ ticker: string }>;
-    const classifiedTickers = new Set(classifiedRows.map((row) => row.ticker));
-    const classifiedValue = valueRows
-      .filter((row) => classifiedTickers.has(row.ticker))
-      .reduce((sum, row) => sum + row.value, 0);
-
-    progress = {
-      labeled: classifiedTickers.size,
-      total: valueRows.length,
-      classifiedWeightPct: totalValue > 0 ? (classifiedValue / totalValue) * 100 : 0,
-    };
+    progress = reviewProgress(database, activeDataset);
   } finally {
     database.close();
   }

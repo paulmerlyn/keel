@@ -11,19 +11,98 @@
       "positions": [
         {
           "name": "Example Company A",
-          "weightPct": 20
+          "weightPct": 4,
+          "bucket": "fits_preference"
         },
         {
           "name": "Example Company B",
-          "weightPct": 15
+          "weightPct": 4,
+          "bucket": "fits_preference"
         },
         {
-          "name": "Example Diversifier",
-          "weightPct": 25
+          "name": "Example Company C",
+          "weightPct": 4,
+          "bucket": "fits_preference"
+        },
+        {
+          "name": "Example Company D",
+          "weightPct": 4,
+          "bucket": "fits_preference"
+        },
+        {
+          "name": "Example Company E",
+          "weightPct": 4,
+          "bucket": "fits_preference"
+        },
+        {
+          "name": "Example Company F",
+          "weightPct": 4,
+          "bucket": "fits_preference"
+        },
+        {
+          "name": "Example Company G",
+          "weightPct": 4,
+          "bucket": "fits_preference"
+        },
+        {
+          "name": "Example Company H",
+          "weightPct": 4,
+          "bucket": "fits_preference"
+        },
+        {
+          "name": "Example Company I",
+          "weightPct": 4,
+          "bucket": "quality_expensive"
+        },
+        {
+          "name": "Example Company J",
+          "weightPct": 4,
+          "bucket": "quality_expensive"
+        },
+        {
+          "name": "Example Company K",
+          "weightPct": 4,
+          "bucket": "quality_expensive"
+        },
+        {
+          "name": "Example Company L",
+          "weightPct": 4,
+          "bucket": "quality_expensive"
+        },
+        {
+          "name": "Example Company M",
+          "weightPct": 4,
+          "bucket": "quality_expensive"
+        },
+        {
+          "name": "Example Company N",
+          "weightPct": 4,
+          "bucket": "quality_expensive"
+        },
+        {
+          "name": "Example Bond Fund",
+          "weightPct": 20,
+          "bucket": "diversifiers"
         },
         {
           "name": "Example Cash",
-          "weightPct": 40
+          "weightPct": 12,
+          "bucket": "cash"
+        },
+        {
+          "name": "Example Speculative Company A",
+          "weightPct": 4,
+          "bucket": "speculative_tail"
+        },
+        {
+          "name": "Example Speculative Company B",
+          "weightPct": 4,
+          "bucket": "speculative_tail"
+        },
+        {
+          "name": "Example Speculative Company C",
+          "weightPct": 4,
+          "bucket": "speculative_tail"
         }
       ]
     }

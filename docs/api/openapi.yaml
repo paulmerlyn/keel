@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Keel API
-  version: 1.3.0
+  version: 1.3.2
   summary: Local-first portfolio policy and earnings-analysis API.
   x-keel-contract-status: frozen
   x-keel-frozen-on: '2026-12-29'
@@ -1300,7 +1300,7 @@ components:
           items: { type: string }
         classificationMethod:
           type: string
-          enum: [deterministic_rule, ai, user_override, unclassified]
+          enum: [deterministic_rule, registry_hint, ai, user_override, unclassified]
         freshnessDays: { type: integer, minimum: 0 }
         stale: { type: boolean }
     PositionList:
@@ -1535,7 +1535,7 @@ components:
           description: True only after deterministic code checks every number in the text against computed facts.
     ConformitySnapshot:
       type: object
-      required: [snapshotId, asOf, computedAt, provenance, profileVersion, policyVersion, score, buckets, violations, drift, aiStatus]
+      required: [snapshotId, asOf, computedAt, provenance, profileVersion, policyVersion, score, buckets, violations, skippedRules, drift, aiStatus]
       properties:
         snapshotId: { type: string }
         asOf:
@@ -1558,6 +1558,15 @@ components:
         violations:
           type: array
           items: { $ref: '#/components/schemas/Violation' }
+        skippedRules:
+          type: array
+          description: Rules not evaluated for this snapshot, each with a plain-English reason. Skipped rules are excluded from the score denominator.
+          items:
+            type: object
+            required: [rule, reason]
+            properties:
+              rule: { type: string, description: Stable rule identifier. }
+              reason: { type: string, description: Plain-English explanation shown to the user. }
         drift:
           type: array
           items: { $ref: '#/components/schemas/DriftEntry' }

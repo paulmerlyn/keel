@@ -8,7 +8,8 @@ import { lookupInstrument } from "./instrument-registry";
  * Order of authority, strongest first:
  *   1. User override (stored with a reason, always wins).
  *   2. Deterministic instrument rule (only where instrument type alone decides).
- *   3. Review queue (everything else starts unclassified).
+ *   3. Registry bucket hint (a per-symbol policy choice, weaker than a rule).
+ *   4. Review queue (everything else starts unclassified).
  *
  * Step 6 makes no AI-1 calls: without fundamentals data, a model would be
  * guessing from training memory and citing evidence it was never given.
@@ -17,7 +18,7 @@ import { lookupInstrument } from "./instrument-registry";
 export interface ClassificationDecision {
   ticker: string;
   bucket: BucketId;
-  method: "deterministic_rule" | "user_override" | "unclassified";
+  method: "deterministic_rule" | "registry_hint" | "user_override" | "unclassified";
   evidence: Array<{ claim: string; source: string }>;
   queued: boolean;
   queueReason?: "ambiguous_instrument" | "rule_conflict";
@@ -98,6 +99,27 @@ export function classifyTicker(
       method: "deterministic_rule",
       evidence: [
         { claim: rule.claim, source: "instrument_type" },
+        ...(resolved.registryNote
+          ? [{ claim: resolved.registryNote, source: "instrument_registry" }]
+          : []),
+      ],
+      queued: false,
+    };
+  }
+
+  // A registry bucket hint is weaker than a rule: it names a bucket for one
+  // symbol without claiming the instrument type decides it.
+  const hint = lookupInstrument(input.ticker)?.bucketHint;
+  if (hint) {
+    return {
+      ticker: input.ticker,
+      bucket: hint,
+      method: "registry_hint",
+      evidence: [
+        {
+          claim: `The instrument registry carries a bucket hint for ${input.ticker}: ${hint}.`,
+          source: "instrument_registry",
+        },
         ...(resolved.registryNote
           ? [{ claim: resolved.registryNote, source: "instrument_registry" }]
           : []),

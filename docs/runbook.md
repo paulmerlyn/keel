@@ -376,6 +376,26 @@ conformity.
   template text. With Ollama stopped the dashboard still works and says why.
 - Demo mode seeds positions, classifications, and a snapshot from the synthetic
   fixture, so the demo dashboard shows a real conformity result on dummy data.
+  The fixture states each position's bucket, because the demo has no
+  fundamentals data and the deterministic rules alone would leave every
+  operating company unclassified. Those stated buckets are recorded as demo
+  overrides, so the stored classification method stays truthful. The fixture is
+  tuned to score in the mid-range with one named violation, so the demo shows
+  both a plausible score and a working violations panel.
+
+### Review progress wording
+
+The review page counts holdings by how each was classified: manual labels,
+deterministic rules, registry hints, AI-1 (always zero until AI-1 exists), and
+unclassified. When nothing is waiting it says all holdings are classified
+rather than reporting a manual-label count that reads like unfinished work.
+
+The counts come from the same classification pipeline the conformity engine
+uses, not from stored classification rows. Deterministic rules and registry
+hints are computed during a conformity run and are not always persisted as
+rows, so counting stored rows alone reported holdings as unclassified while the
+engine had already filed them — progress said "still need a bucket" next to an
+empty queue. One source of truth: the engine's decisions.
 
 ### Extending the instrument registry
 
@@ -386,15 +406,27 @@ well-known cash-like and fund instruments, matched by exact symbol. To add an
 instrument, append an entry with its symbol, name, instrument type, and a short
 note; the type is applied on the next conformity run, including to instruments
 imported earlier. The registry is extensible data, not policy: it says what an
-instrument *is*, never which bucket it belongs in — bucket assignment stays in
+instrument _is_, never which bucket it belongs in — bucket assignment stays in
 the classification rules and the policy profile. Unknown symbols stay unknown;
 never infer a type from ticker shape or from name substrings. A new instrument
 type needs a migration to widen the `instrument_type` CHECK constraint.
 
-The registry only refines a *generic* stored type (`etf`, `other`, or empty).
+The registry only refines a _generic_ stored type (`etf`, `other`, or empty).
 A specific type already on the instrument — whether from an earlier registry
 entry or from Paul's own classification — is never overwritten, so a hand-typed
 instrument stays as Paul typed it.
+
+An entry may also carry an optional `bucketHint`. A hint names a bucket for one
+symbol where the instrument type alone does not decide one — for example EWY
+and XAR, which are generic equity ETFs that would otherwise sit in the review
+queue. Hints are per-symbol decisions, and adding one is a policy choice, not a
+typing fix: it says where a particular holding belongs, which is the same kind
+of judgment as a bucket band. Classification order is unchanged — Paul's
+override wins first, then a deterministic instrument rule, then the registry
+hint, then the review queue. A hint is recorded with its own method
+(`registry_hint`) and evidence naming the registry entry, so the dashboard and
+audit trail never claim a rule or a manual label fired. A generic ETF with no
+hint still queues with reason `ambiguous_instrument`.
 
 ### Snapshot as-of date
 

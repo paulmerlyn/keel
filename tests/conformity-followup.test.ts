@@ -12,6 +12,7 @@ import {
   registryInstrumentType,
 } from "@/domain/conformity/instrument-registry";
 import { applyInstrumentRegistry, createSnapshot } from "@/domain/conformity/snapshot";
+import { commitImport, previewImport } from "@/domain/import/service";
 
 const policy = await loadSeedConfig(process.cwd());
 const tempDirectories: string[] = [];
@@ -50,6 +51,50 @@ describe("instrument registry", () => {
     for (const symbol of ["GLDM", "GLD", "IAU", "SGOL", "AAAU"]) {
       expect(registryInstrumentType(symbol)).toBe("etf_gold");
     }
+  });
+
+  it("types sector and country equity ETFs as generic etf", () => {
+    expect(registryInstrumentType("EWY")).toBe("etf");
+    expect(registryInstrumentType("XAR")).toBe("etf");
+  });
+
+  it("gives EWY and XAR a diversifiers bucket hint", () => {
+    expect(lookupInstrument("EWY")?.bucketHint).toBe("diversifiers");
+    expect(lookupInstrument("XAR")?.bucketHint).toBe("diversifiers");
+  });
+
+  it("classifies a hinted ETF into diversifiers without queueing it", () => {
+    for (const ticker of ["EWY", "XAR"]) {
+      const decision = classifyTicker({ ticker, instrumentType: "etf" }, null);
+      expect(decision.bucket).toBe("diversifiers");
+      expect(decision.method).toBe("registry_hint");
+      expect(decision.queued).toBe(false);
+      // The evidence names the registry entry, so the audit trail shows why.
+      expect(decision.evidence.some((item) => item.source === "instrument_registry")).toBe(true);
+      expect(decision.evidence.some((item) => item.claim.includes(ticker))).toBe(true);
+    }
+  });
+
+  it("still queues a generic ETF that has no hint", () => {
+    // VTI is typed etf with no bucket hint, so it needs a bucket decision.
+    const decision = classifyTicker({ ticker: "VTI", instrumentType: "etf" }, null);
+    expect(decision.bucket).toBe("unclassified");
+    expect(decision.method).toBe("unclassified");
+    expect(decision.queued).toBe(true);
+    expect(decision.queueReason).toBe("ambiguous_instrument");
+  });
+
+  it("lets an override beat the registry hint", () => {
+    const decision = classifyTicker({ ticker: "EWY", instrumentType: "etf" }, "speculative_tail");
+    expect(decision.bucket).toBe("speculative_tail");
+    expect(decision.method).toBe("user_override");
+    expect(decision.queued).toBe(false);
+  });
+
+  it("lets a deterministic rule beat the registry hint", () => {
+    // GLD is typed etf_gold, so the deterministic rule fires before any hint.
+    const decision = classifyTicker({ ticker: "GLD", instrumentType: "etf_gold" }, null);
+    expect(decision.method).toBe("deterministic_rule");
   });
 
   it("files a gold ETF into diversifiers by deterministic rule", () => {
@@ -334,6 +379,63 @@ describe("review queue population on conformity run", () => {
       .prepare("SELECT ticker FROM classification_review_queue WHERE dataset_id = 'test-portfolio' AND status = 'open' ORDER BY ticker")
       .all() as Array<{ ticker: string }>;
     expect(queue.map((row) => row.ticker)).toEqual(["YYYY", "ZZZZ"]);
+    database.close();
+  });
+});
+
+describe("registry bucket hint on a fresh import", () => {
+  it("files EWY and XAR into diversifiers with no queue item", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "keel-hint-"));
+    tempDirectories.push(root);
+    process.env.KEEL_DATASET_ID = "test-portfolio";
+    const database = await openKeelDatabase({ filename: ":memory:", dataSource: "real" });
+
+    // A fresh import: the CSV carries no instrument type, so EWY and XAR
+    // arrive type-unknown and only the registry can type them.
+    const csv = [
+      "Account Number,Investment Name,Symbol,Shares,Share Price,Total Value,",
+      "DEMO-0001,Example Country ETF,EWY,100,100.0000,10000.00,",
+      "DEMO-0001,Example Sector ETF,XAR,100,100.0000,10000.00,",
+    ].join("\n");
+
+    const preview = await previewImport(database, {
+      csvText: csv,
+      fileName: "demo-positions.csv",
+      source: "real",
+      salt: "test-salt",
+      root,
+    });
+    const result = await commitImport(database, {
+      importId: preview.importId,
+      asOf: "2027-01-15",
+      accountMappings: preview.accounts.map((account) => ({
+        accountRef: account.accountRef,
+        label: "demo_account_1",
+        accountType: "taxable",
+      })),
+      salt: "test-salt",
+      root,
+    });
+
+    expect(result.classificationsQueued).toEqual([]);
+
+    const open = database.db
+      .prepare(
+        "SELECT ticker FROM classification_review_queue WHERE dataset_id = 'test-portfolio' AND status = 'open'",
+      )
+      .all() as Array<{ ticker: string }>;
+    expect(open).toEqual([]);
+
+    const rows = database.db
+      .prepare(
+        `SELECT ticker, bucket_id, method FROM classifications
+         WHERE dataset_id = 'test-portfolio' AND effective_to IS NULL ORDER BY ticker`,
+      )
+      .all() as Array<{ ticker: string; bucket_id: string; method: string }>;
+    expect(rows).toEqual([
+      { ticker: "EWY", bucket_id: "diversifiers", method: "registry_hint" },
+      { ticker: "XAR", bucket_id: "diversifiers", method: "registry_hint" },
+    ]);
     database.close();
   });
 });
