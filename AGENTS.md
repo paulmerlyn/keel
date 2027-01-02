@@ -12,21 +12,24 @@ whether earnings look durable, runs stress tests, prepares sized, funded action
 cards with suggested dollar amounts and funding sources, and screens bucket-specific watchlist lanes, each with its own gates and quota.
 
 Current status: Paul declared the Definition of Ready gate passed on
-December 30, 2026, after model evaluation (fast qwen3.5:9b, primary
-gemma4:31b) and privacy-guardrail implementation and review. Phase 1
-coding is authorized step by step; each step document in
+December 30, 2026, after model evaluation (fast gemma4:12b since January 1,
+2027, primary gemma4:31b) and privacy-guardrail implementation and review.
+Phase 1 coding is authorized step by step; each step document in
 docs/implementation/ defines its scope, and work beyond the current step
-needs Paul's approval.
+needs Paul's approval. Steps 1-7 are implemented and committed; the next
+step is prepared separately by Paul and Muse.
 
 ## Read first
 
 Before changing code or docs, read the relevant documents in this order:
 
-1. `README.md` for status, principles, stack, and privacy summary.
-2. `docs/adr/README.md` and the ADRs that touch your task.
-3. `docs/glossary.md` for plain-English term meanings.
-4. `docs/runbook.md` for modes, guardrails, backup, publishing, and incidents.
-5. The feature, policy, parameter, API, data, AI-contract, and evaluation docs
+1. `docs/agent-state.md` for where work stands, settled decisions, and
+   deferred items. It is the fastest way to get oriented. A sync'ed version of this file should be maintained between `docs/agent-state.md` and a file in Copilot's memory store, which is outside the repo: `~/Library/Application Support/Code/User/workspaceStorage/eb0f69f4.../GitHub.copilot-chat/memory-tool/memories/repo/keel-state.md`
+2. `README.md` for status, principles, stack, and privacy summary.
+3. `docs/adr/README.md` and the ADRs that touch your task.
+4. `docs/glossary.md` for plain-English term meanings.
+5. `docs/runbook.md` for modes, guardrails, backup, publishing, and incidents.
+6. The feature, policy, parameter, API, data, AI-contract, and evaluation docs
    for the area you are changing, when they exist.
 
 If a needed document does not exist yet, say so in your handoff. Do not invent a
@@ -183,6 +186,7 @@ to Paul:
 
 ```markdown
 ## Handoff
+
 - Step: <what was attempted>
 - Result: done | blocked | needs decision
 - Files changed: <paths>
