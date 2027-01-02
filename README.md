@@ -13,10 +13,11 @@ Keel is decision support, not financial advice. It never places trades.
 ## Status
 
 **Status as of January 2, 2027.** Paul passed the Definition of Ready gate for
-Phase 1 on December 30, 2026. Steps 1–7 are implemented and committed. Step 8,
-the deterministic earnings-durability scorecard computation, is implemented
-and awaiting Paul's review. See [`docs/agent-state.md`](docs/agent-state.md)
-for current work and verification status.
+Phase 1 on December 30, 2026. Steps 1–8 are implemented and committed. Step 9,
+the Holdings scorecard display and on-demand explanation, is implemented in
+the working tree and awaits Paul's review. See
+[`docs/agent-state.md`](docs/agent-state.md) for current work and verification
+status.
 
 ## Principles
 
@@ -130,8 +131,9 @@ npm run dev
 ```
 
 The implemented checks are `npm run lint`, `npm run typecheck`, `npm test`,
-`npm run build`, and `npm run eval:dry-run`. The eval command validates the
-committed synthetic AI-1 and AI-2 datasets only; it does not call a model.
+`npm run build`, and `npm run eval:dry-run`. The eval dry-run validates
+committed synthetic AI datasets without calling a model; AI-10 explanation
+behavior is covered by deterministic mocked-output tests.
 The product supports local/demo and local/real data; non-local deployments
 serve demo data only. The health endpoint is `/api/v1/health` and returns no
 portfolio data.

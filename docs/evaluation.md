@@ -83,6 +83,7 @@ in the decision log.
 | `ai7_preference_flags` | AI-7 inconsistency flags | Synthetic journals with known stated-vs-revealed policy gaps | Flag precision by manual review, false-flag examples | **Proposal:** manual review of every flag in early phases; no automatic policy edit ever. |
 | `ai8_watchlist_brief` | AI-8 briefs/bear cases | Point-in-time dummy/public screen snapshots | Per-lane gate reproducibility, lane assignment/deduplication, brief faithfulness, bear-case presence, trigger validity | **Proposal:** gates reproduce exactly from stored inputs; brief numbers verified 100%; no lookahead in audit. |
 | `ai9_retrieval` | AI-9 embeddings/RAG | Labeled filing queries with known relevant passages | Recall@5, Recall@10, mean reciprocal rank, filter correctness | **Proposal:** report Recall@5 for every chunking/embedding change; regression blocks change unless Paul accepts tradeoff. |
+| `ai10_scorecard_explanation_contract` | AI-10 on-demand scorecard explanation | Synthetic scorecard facts and mocked model outputs | Schema validity, supplied fact IDs, numeric fidelity, recommendation-language rejection, retry and template fallback | **Invariant:** invalid or unsupported output is never displayed; every number shown by AI must match supplied computed facts. |
 | `guardrails` | Deployment/privacy | Synthetic canaries and misconfiguration cases | CI gate, artifact scan, runtime assertion, demo banner, local real run unaffected | **Invariant:** all guardrail tests pass before first real import and before demo publication. |
 | `config_registry` | Configuration layer | Registry definitions and dummy profiles | Parameter consumer audit, preview/apply/rollback, invalid-combination rejection | **Invariant:** no dead knobs; invalid config applies nothing. |
 
@@ -236,7 +237,7 @@ dummy/public examples only.
 - **Phase 1:** AI-1 classification eval, AI-2 numeric fidelity, schema rejection,
   AI-unavailable fallback, config registry audit, deployment guardrails.
 - **Phase 2:** AI-3 citation support, AI-9 retrieval recall, scorecard ratio
-  fixtures, ADR/ETF/cash data-gap cases.
+  fixtures, ADR/ETF/cash data-gap cases, and AI-10 explanation contract tests.
 - **Phase 3:** AI-4 shock mapping, AI-5 seeded double-counts, stress-engine
   arithmetic fixtures.
 - **Phase 4:** AI-6 stability/stale-data/evidence gates, AI-7 manual flag review,
@@ -300,3 +301,18 @@ It agreed on more holdings and rejected none, and the earlier preference for
 `qwen3.5:9b` rested on a smaller held-out suite that did not include sector
 evidence. Primary stays `gemma4:31b`. The embedder remains deferred to Phase
 2 retrieval evaluation.
+
+## 12. AI-10 scorecard explanation contract, January 2, 2027
+
+The new `ai10/v1` prompt is covered by deterministic mocked-output tests using
+synthetic scorecard facts. The contract suite passed 5/5 cases with:
+
+```sh
+npm test -- tests/scorecard-explanation.test.ts
+```
+
+The cases cover summary selection, valid cited output, invented-number
+rejection with one retry, schema and unknown-citation rejection followed by
+template fallback, recommendation-language rejection, and Ollama-unavailable
+fallback. No live model was called; this result verifies the contract and
+failure paths, not explanation quality or model selection.

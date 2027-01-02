@@ -23,6 +23,7 @@ function scorecardRequest(ticker: string): Request {
 
 describe("scorecard API", () => {
   it("stores a synthetic demo scorecard, returns the latest, and keeps history append-only", async () => {
+    const ticker = "DEMO_EXAMPLE_SPECUL_A";
     process.env.KEEL_DEPLOYMENT = "local";
     process.env.KEEL_DATA_SOURCE = "demo";
     const originalFetch = globalThis.fetch;
@@ -31,7 +32,7 @@ describe("scorecard API", () => {
     };
 
     try {
-      const firstResponse = await createScorecard(scorecardRequest("DEMO_EXAMPLE_COMPAN_A"));
+      const firstResponse = await createScorecard(scorecardRequest(ticker));
       const first = await firstResponse.json();
       expect(firstResponse.status).toBe(201);
       expect(Object.keys(first).sort()).toEqual([
@@ -53,18 +54,18 @@ describe("scorecard API", () => {
       ]);
       expect(first.provenance.source).toBe("demo");
       expect(first.provenance.datasetId).toBe("demo-portfolio");
-      expect(first.computationVersion).toBe("1");
+      expect(first.computationVersion).toBe("4");
       expect(first.tests).toHaveLength(5);
 
       await new Promise((resolve) => setTimeout(resolve, 5));
-      const secondResponse = await createScorecard(scorecardRequest("DEMO_EXAMPLE_COMPAN_A"));
+      const secondResponse = await createScorecard(scorecardRequest(ticker));
       const second = await secondResponse.json();
       expect(secondResponse.status).toBe(201);
       expect(second.scorecardId).not.toBe(first.scorecardId);
 
       const latestResponse = await getScorecard(
-        new Request("http://localhost/api/v1/scorecards/DEMO_EXAMPLE_COMPAN_A"),
-        { params: Promise.resolve({ ticker: "DEMO_EXAMPLE_COMPAN_A" }) },
+        new Request(`http://localhost/api/v1/scorecards/${ticker}`),
+        { params: Promise.resolve({ ticker }) },
       );
       const latest = await latestResponse.json();
       expect(latestResponse.status).toBe(200);

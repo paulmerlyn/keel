@@ -35,6 +35,7 @@ const NO_FUNDAMENTALS_TYPES = new Set([
 export interface RefreshOutcome {
   ticker: string;
   status: "fetched" | "cached" | "failed" | "data_gap";
+  reasonCode: "foreign_filer_partial" | "no_sec_record" | null;
   message: string;
 }
 
@@ -101,6 +102,7 @@ export async function refreshFundamentals(
         summary.outcomes.push({
           ticker,
           status: "data_gap",
+          reasonCode: "foreign_filer_partial",
           message:
             "This is a foreign filer, so its filing evidence is partial and classification will ask for review.",
         });
@@ -110,6 +112,7 @@ export async function refreshFundamentals(
       summary.outcomes.push({
         ticker,
         status: "cached",
+        reasonCode: null,
         message: "Fundamentals are already fresh; the cached copy was kept.",
       });
       continue;
@@ -127,6 +130,7 @@ export async function refreshFundamentals(
         summary.outcomes.push({
           ticker,
           status: "data_gap",
+          reasonCode: "no_sec_record",
           message: "SEC has no record for this ticker, so it stays a data gap.",
         });
         continue;
@@ -136,6 +140,7 @@ export async function refreshFundamentals(
         summary.outcomes.push({
           ticker,
           status: "data_gap",
+          reasonCode: "foreign_filer_partial",
           message:
             "This is a foreign filer, so its filing evidence is partial and classification will ask for review.",
         });
@@ -145,6 +150,7 @@ export async function refreshFundamentals(
       summary.outcomes.push({
         ticker,
         status: "fetched",
+        reasonCode: null,
         message: "Fetched and cached SEC fundamentals.",
       });
     } catch (error) {
@@ -152,6 +158,7 @@ export async function refreshFundamentals(
       summary.outcomes.push({
         ticker,
         status: "failed",
+        reasonCode: null,
         message:
           error instanceof SecFetchError
             ? error.message

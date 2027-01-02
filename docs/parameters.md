@@ -340,7 +340,7 @@ lanes. Lane starting values below are proposals for Paul’s review.
 | `watchlist.maxOverlapWithHoldingsPct` | pct | 50 | 0–100 | Fund look-through overlap limit versus current holdings |
 | `watchlist.reviewCadenceDays` | days | 7 | 1–90 | Screen and watchlist review frequency |
 
-## 12. AI, model, and data (Phase 1 for AI-1/AI-2)
+## 12. AI, model, and data (Phase 1 for AI-1/AI-2/AI-10)
 
 Specific models are chosen by evaluation tests on Paul's Mac and then set
 here (decision A4); the seed YAML carries placeholders, never a hard-coded
@@ -353,9 +353,13 @@ Keel dependency.
 | Parameter | Type | Default | Allowed range | Effect / consumers |
 | --- | --- | --- | --- | --- |
 | `ai.model.*` (per AI point) | string | Section 5 model plan: primary 27B–31B class, fast 9B–12B class, small embedder; exact names set by evals (A4) | installed Ollama models | Model swap by configuration, never code |
+| `ai.explanationQueueConcurrency` | count | 1 | 1–4 parallel requests | Maximum simultaneous on-demand/prepared AI-10 explanations; keep at 1 until local-model evidence supports more |
+| `ai.scorecardExplanationMaxOutputTokens` | count | 256 tokens | 64–512 | Caps short AI-10 explanation output |
+| `ai.scorecardExplanationKeepAliveSeconds` | count | 300 seconds | 0–3600 | Ollama model keep-alive after an AI-10 request |
 | `ai.temperature.*` | ratio | 0–0.5 per point (0.2 classification/extraction, up to 0.5 counterarguments) | 0–1 | Sampling randomness per AI point |
 | `ai.contextTokens.*` | count | 32768 | 4096–131072 | Working context per AI point; 64K only where a filing needs it |
 | `ai.promptVersion.*` | string | latest in repo | versioned prompt files | Prompt pinning; change requires an eval run |
+| `ai.promptVersions.ai10` | string | `ai10/v1` | prompt versions present under `prompts/ai10-explain-scorecard/` | Pins the scorecard explanation prompt used for stored AI-10 output |
 | `ai.citationRequired` | bool | true | true / false | Evidence requirement for AI claims. Note: displaying an evidence-free claim is an invariant violation (Section 4); this toggle governs citation mechanics in extraction, never permission to show unsupported claims |
 | `ai.confidenceFloor.*` | ratio | per point | 0–0.95 | Per-point confidence floors; below the floor, results queue or are dropped |
 | `data.refreshCadenceDays.*` | days | per source | 0–30 | Refresh schedule per data source |

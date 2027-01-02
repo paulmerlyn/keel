@@ -31,7 +31,7 @@ describe("SQLite database foundation", () => {
     expect(database.getActiveProfile()?.profileVersion).toBe(1);
 
     const migrated = await database.migrate();
-    expect(migrated).toBe(8);
+    expect(migrated).toBe(10);
     const migrations = database.db
       .prepare("SELECT version, name FROM schema_migrations ORDER BY version")
       .all();
@@ -44,6 +44,8 @@ describe("SQLite database foundation", () => {
       { version: 6, name: "006_fundamentals_pruning_version" },
       { version: 7, name: "007_fundamentals_sic" },
       { version: 8, name: "008_scorecards" },
+      { version: 9, name: "009_scorecard_explanations" },
+      { version: 10, name: "010_scorecard_explanation_metrics_and_history" },
     ]);
 
     database.close();
@@ -70,7 +72,7 @@ describe("SQLite database foundation", () => {
   it("refuses migration checksum changes", async () => {
     const database = await openKeelDatabase({ filename: ":memory:" });
     await database.migrate();
-    await expect(database.migrate()).resolves.toBe(8);
+    await expect(database.migrate()).resolves.toBe(10);
     database.close();
   });
 

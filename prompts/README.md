@@ -5,12 +5,13 @@ code. Each AI integration point pins a prompt version, model, temperature,
 context-token budget, and output-schema version in configuration. Every stored
 AI output records the prompt version that produced it.
 
-Current Phase 1 prompts:
+Current prompts:
 
 | AI point | Prompt | Purpose |
 | --- | --- | --- |
 | AI-1 | `prompts/ai1-classify/v1.md` | Classify a borderline holding into a policy bucket with evidence, counter-evidence, and confidence. |
 | AI-2 | `prompts/ai2-explain-drift/v1.md` | Explain computed conformity/drift facts in plain English without inventing numbers. |
+| AI-10 | `prompts/ai10-explain-scorecard/v1.md` | Explain deterministic durability scorecards from computed facts only. |
 
 ## Rules for every prompt
 

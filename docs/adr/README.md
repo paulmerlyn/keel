@@ -36,6 +36,7 @@ or silently reverse a settled question.
 | [0012](0012-review-forcing-reasons.md) | Declare deterministic review-forcing reasons | Accepted | 2026-12-31 |
 | [0013](0013-fundamentals-refresh-endpoint.md) | Expose local fundamentals refresh with explicit outcomes | Accepted | 2026-12-31 |
 | [0014](0014-earnings-durability-scorecards.md) | Compute and store deterministic earnings-durability scorecards | Accepted | 2027-01-02 |
+| [0015](0015-scorecard-display-and-explanations.md) | Display latest scorecards and save validated on-demand explanations | Accepted | 2027-01-02 |
 
 ## Template for a new ADR
 

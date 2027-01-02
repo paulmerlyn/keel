@@ -14,7 +14,7 @@
  */
 
 /** Bump when the allow-list or the history bound changes. */
-export const CACHE_PRUNING_VERSION = 3;
+export const CACHE_PRUNING_VERSION = 6;
 
 /**
  * How many distinct periods to keep per concept.
@@ -43,6 +43,9 @@ export const RETAINED_CONCEPTS: readonly string[] = [
   "EarningsPerShareDiluted",
   "LongTermDebtNoncurrent",
   "LongTermDebtCurrent",
+  "LongTermDebt",
+  "LongTermDebtAndFinanceLeaseObligations",
+  "DebtCurrent",
   "ShortTermBorrowings",
   "LongTermDebtAndFinanceLeaseObligationsCurrent",
   "LongTermDebtAndFinanceLeaseObligationsNoncurrent",
@@ -59,7 +62,14 @@ export const RETAINED_CONCEPTS: readonly string[] = [
   "CostOfRevenue",
   "IncomeTaxExpenseBenefit",
   "InterestExpense",
+  "InterestExpenseDebt",
+  "InterestAndDebtExpense",
+  "InterestExpenseNonoperating",
+  "InterestExpenseNonOperating",
   "DepreciationDepletionAndAmortization",
+  "DepreciationAndAmortization",
+  "Depreciation",
+  "AmortizationOfIntangibleAssets",
   "ShareBasedCompensation",
   "PaymentsToAcquirePropertyPlantAndEquipment",
   "PaymentsOfDividends",
@@ -109,6 +119,7 @@ export const RETAINED_IFRS_CONCEPTS: readonly string[] = [
   "Liabilities",
   "Equity",
   "BorrowingsCurrent",
+  "Borrowings",
   "NoncurrentBorrowings",
   "EarningsPerShareBasic",
   "EarningsPerShareDiluted",

@@ -14,10 +14,9 @@ cards with suggested dollar amounts and funding sources, and screens bucket-spec
 Current status: Paul declared the Definition of Ready gate passed on
 December 30, 2026, after model evaluation (fast gemma4:12b since January 1,
 2027, primary gemma4:31b) and privacy-guardrail implementation and review.
-Phase 1 coding is authorized step by step; each step document in
-docs/implementation/ defines its scope, and work beyond the current step
-needs Paul's approval. Steps 1-7 are implemented and committed; the next
-step is prepared separately by Paul and Muse.
+Steps 1-8 are implemented and committed. Step 9 is authorized by
+docs/implementation/step-09-scorecard-display.md and is in progress; work
+beyond that step needs Paul's approval and a prepared specification.
 
 ## Read first
 

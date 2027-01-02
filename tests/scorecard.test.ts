@@ -7,6 +7,7 @@ import {
 } from "@/domain/fundamentals/scorecard";
 import type { FundamentalsRecord } from "@/domain/fundamentals/sec";
 import type { XbrlEntry } from "@/domain/fundamentals/facts";
+import { CACHE_PRUNING_VERSION } from "@/domain/fundamentals/prune";
 
 interface SyntheticConcept {
   units: Record<string, XbrlEntry[]>;
@@ -175,7 +176,7 @@ function companyRecord(overrides: CompanyOverrides = {}): FundamentalsRecord {
     sicDescription: "Example Software Services",
     payload,
     fetchedAt: "2027-01-19T00:00:00.000Z",
-    pruningVersion: 3,
+    pruningVersion: CACHE_PRUNING_VERSION,
   };
 }
 
@@ -232,6 +233,7 @@ describe("deterministic earnings-durability scorecards", () => {
     expect(testById(result, "stability").score).toBe(100);
     expect(testById(result, "valuation").score).toBe(100);
     expect(result.score).toBe(81.97);
+    expect(result.tests.filter((test) => test.status === "scored")).toHaveLength(5);
     expect(result.trafficLight).toBe("green");
     expect(result.confidence).toBe(1);
     expect(result.dataGaps.map((gap) => gap.code)).toContain("price_history_unavailable");
@@ -315,6 +317,168 @@ describe("deterministic earnings-durability scorecards", () => {
     );
     expect(testById(allLosses, "stability").score).toBe(0);
     expect(testById(allLosses, "stability").reason).toMatch(/every annual observation is a loss/i);
+  });
+
+  it("uses each retained interest-expense fallback before reporting a gap", () => {
+    for (const [index, concept] of [
+      "InterestExpenseDebt",
+      "InterestAndDebtExpense",
+      "InterestExpenseNonoperating",
+      "InterestExpenseNonOperating",
+    ].entries()) {
+      const record = companyRecord();
+      const payload = record.payload as SyntheticPayload;
+      delete payload.facts["us-gaap"]!["InterestExpense"];
+      setConcept(payload, "us-gaap", concept, "USD", [
+        annual(25, 2026, 810 + index),
+      ]);
+
+      const debt = testById(computeScorecard(scorecardInput(record)), "debt");
+      expect(debt.status).toBe("scored");
+      expect(debt.inputs).toContainEqual(
+        expect.objectContaining({ name: "interestExpense", value: 2_500 }),
+      );
+    }
+  });
+
+  it("scores debt on leverage alone when no interest-expense fact is reported", () => {
+    const record = companyRecord();
+    const payload = record.payload as SyntheticPayload;
+    delete payload.facts["us-gaap"]!["InterestExpense"];
+    const result = computeScorecard(scorecardInput(record));
+    const debt = testById(result, "debt");
+
+    expect(debt.status).toBe("scored");
+    expect(debt.score).toBe(83.33);
+    expect(debt.subscores).toEqual([
+      { name: "leverage", score: 83.33, weightPct: 100 },
+    ]);
+    expect(debt.reason).toMatch(/interest expense was not reported.*net debt to EBITDA alone/i);
+    expect(result.dataGaps).toContainEqual(
+      expect.objectContaining({ code: "interest_expense_unavailable", testId: "debt" }),
+    );
+  });
+
+  it("does not substitute stale interest expense for current coverage", () => {
+    const record = companyRecord();
+    const payload = record.payload as SyntheticPayload;
+    setConcept(payload, "us-gaap", "InterestExpense", "USD", [
+      annual(25, 2018, 820),
+    ]);
+    const result = computeScorecard(scorecardInput(record));
+
+    expect(testById(result, "debt").status).toBe("data_gap");
+    expect(result.dataGaps).toContainEqual(
+      expect.objectContaining({ code: "stale_ttm_input", testId: "debt" }),
+    );
+  });
+
+  it("uses the same reported debt and balance-sheet date for debt load and ROIC", () => {
+    const record = companyRecord();
+    const result = computeScorecard(scorecardInput(record));
+    const debt = testById(result, "debt");
+    const roic = testById(result, "roic");
+
+    expect(debt.inputs.find((input) => input.name === "totalDebt")?.value).toBe(30_000);
+    expect(roic.inputs.find((input) => input.name === "currentDebt")?.value).toBe(30_000);
+    expect(roic.inputs.find((input) => input.name === "currentInvestedCapital")?.value).toBe(60_000);
+    expect(debt.reason).toMatch(/reported current and noncurrent amounts/i);
+    expect(roic.reason).toMatch(/reported current and noncurrent amounts/i);
+    expect(result.confidence).toBe(1);
+  });
+
+  it("uses a reported LongTermDebt total and does not infer a missing current portion as zero", () => {
+    const directTotal = companyRecord();
+    const directPayload = directTotal.payload as SyntheticPayload;
+    setConcept(directPayload, "us-gaap", "LongTermDebt", "USD", [
+      point(350, 2026, 901),
+      point(330, 2025, 902),
+    ]);
+    const direct = computeScorecard(scorecardInput(directTotal));
+    expect(testById(direct, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "totalDebt", value: 35_000 }),
+    );
+    expect(testById(direct, "roic").inputs).toContainEqual(
+      expect.objectContaining({ name: "currentDebt", value: 35_000 }),
+    );
+
+    const incomplete = companyRecord();
+    const incompleteFacts = (incomplete.payload as SyntheticPayload).facts["us-gaap"]!;
+    delete incompleteFacts["LongTermDebtCurrent"];
+    delete incompleteFacts["ShortTermBorrowings"];
+    delete incompleteFacts["DebtCurrent"];
+    delete incompleteFacts["LongTermDebtAndFinanceLeaseObligationsCurrent"];
+    const withoutCurrentPortion = computeScorecard(scorecardInput(incomplete));
+    expect(testById(withoutCurrentPortion, "debt").status).toBe("data_gap");
+    expect(testById(withoutCurrentPortion, "roic").status).toBe("data_gap");
+    expect(testById(withoutCurrentPortion, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "noncurrentDebt", value: 20_000 }),
+    );
+    expect(testById(withoutCurrentPortion, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "currentDebt", value: null }),
+    );
+  });
+
+  it("uses the latest complete shared balance date instead of a newer partial filing", () => {
+    const record = companyRecord();
+    setConcept(
+      record.payload as SyntheticPayload,
+      "us-gaap",
+      "CashAndCashEquivalentsAtCarryingValue",
+      "USD",
+      [
+        point(200, 2025, 910),
+        point(200, 2026, 911),
+        {
+          end: "2027-01-15",
+          val: 250,
+          form: "10-Q",
+          fp: "Q1",
+          accn: "0000000000-00-000912",
+        },
+      ],
+    );
+    const result = computeScorecard(scorecardInput(record));
+    const debt = testById(result, "debt");
+    const roic = testById(result, "roic");
+
+    expect(debt.status).toBe("scored");
+    expect(roic.status).toBe("scored");
+    expect(debt.inputs.find((input) => input.name === "totalDebt")?.period).toBe("2026-12-31");
+    expect(roic.inputs.find((input) => input.name === "currentDebt")?.period).toBe("2026-12-31");
+  });
+
+  it("uses aggregate or paired depreciation and amortization facts without filling missing pieces with zero", () => {
+    const aggregateRecord = companyRecord();
+    const aggregateFacts = (aggregateRecord.payload as SyntheticPayload).facts["us-gaap"]!;
+    delete aggregateFacts["DepreciationDepletionAndAmortization"];
+    setConcept(aggregateRecord.payload as SyntheticPayload, "us-gaap", "DepreciationAndAmortization", "USD", [
+      annual(30, 2026, 920),
+    ]);
+    const aggregateResult = computeScorecard(scorecardInput(aggregateRecord));
+    expect(testById(aggregateResult, "debt").status).toBe("scored");
+    expect(testById(aggregateResult, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "ebitda", value: 11_000 }),
+    );
+
+    const componentRecord = companyRecord();
+    const componentFacts = (componentRecord.payload as SyntheticPayload).facts["us-gaap"]!;
+    delete componentFacts["DepreciationDepletionAndAmortization"];
+    setConcept(componentRecord.payload as SyntheticPayload, "us-gaap", "Depreciation", "USD", [
+      annual(15, 2026, 921),
+    ]);
+    setConcept(componentRecord.payload as SyntheticPayload, "us-gaap", "AmortizationOfIntangibleAssets", "USD", [
+      annual(5, 2026, 922),
+    ]);
+    const componentResult = computeScorecard(scorecardInput(componentRecord));
+    expect(testById(componentResult, "debt").status).toBe("scored");
+    expect(testById(componentResult, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "ebitda", value: 10_000 }),
+    );
+
+    delete componentFacts["AmortizationOfIntangibleAssets"];
+    const missingComponent = computeScorecard(scorecardInput(componentRecord));
+    expect(testById(missingComponent, "debt").status).toBe("data_gap");
   });
 
   it("marks negative or near-zero invested capital not applicable", () => {
@@ -588,6 +752,7 @@ describe("deterministic earnings-durability scorecards", () => {
     const payload = record.payload as SyntheticPayload;
     delete payload.facts["us-gaap"]!["LongTermDebtCurrent"];
     delete payload.facts["us-gaap"]!["ShortTermBorrowings"];
+    delete payload.facts["us-gaap"]!["LongTermDebtNoncurrent"];
     delete payload.facts["us-gaap"]!["PaymentsToAcquirePropertyPlantAndEquipment"];
     const result = computeScorecard(scorecardInput(record));
 
@@ -597,6 +762,150 @@ describe("deterministic earnings-durability scorecards", () => {
       expect.objectContaining({ name: "capitalSpending" }),
     );
     expect(result.dataGaps.some((gap) => gap.concepts.some((concept) => concept.includes("PaymentsToAcquire")))).toBe(true);
+  });
+
+  it("uses reported total debt or same-period noncurrent and current-debt fallbacks", () => {
+    const reportedTotal = companyRecord();
+    const reportedPayload = reportedTotal.payload as SyntheticPayload;
+    delete reportedPayload.facts["us-gaap"]!["LongTermDebtCurrent"];
+    delete reportedPayload.facts["us-gaap"]!["ShortTermBorrowings"];
+    delete reportedPayload.facts["us-gaap"]!["LongTermDebtNoncurrent"];
+    setConcept(reportedPayload, "us-gaap", "LongTermDebt", "USD", [
+      point(300, 2026, 720),
+    ]);
+    const reportedResult = computeScorecard(scorecardInput(reportedTotal));
+    expect(testById(reportedResult, "debt").status).toBe("scored");
+    expect(testById(reportedResult, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "totalDebt", value: 30_000, period: "2026-12-31" }),
+    );
+
+    const currentAggregate = companyRecord();
+    const currentPayload = currentAggregate.payload as SyntheticPayload;
+    delete currentPayload.facts["us-gaap"]!["LongTermDebtCurrent"];
+    delete currentPayload.facts["us-gaap"]!["ShortTermBorrowings"];
+    setConcept(currentPayload, "us-gaap", "DebtCurrent", "USD", [
+      point(100, 2025, 721),
+      point(100, 2026, 722),
+    ]);
+    const aggregateResult = computeScorecard(scorecardInput(currentAggregate));
+    expect(testById(aggregateResult, "debt").status).toBe("scored");
+    expect(testById(aggregateResult, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "totalDebt", value: 30_000, period: "2026-12-31" }),
+    );
+
+    const longTermCurrent = companyRecord();
+    const longTermPayload = longTermCurrent.payload as SyntheticPayload;
+    delete longTermPayload.facts["us-gaap"]!["ShortTermBorrowings"];
+    const longTermResult = computeScorecard(scorecardInput(longTermCurrent));
+    expect(testById(longTermResult, "debt").status).toBe("scored");
+    expect(testById(longTermResult, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "totalDebt", value: 25_000, period: "2026-12-31" }),
+    );
+  });
+
+  it("does not infer a missing current-debt portion as zero without a reported total", () => {
+    const noncurrentOnly = companyRecord();
+    const payload = noncurrentOnly.payload as SyntheticPayload;
+    delete payload.facts["us-gaap"]!["LongTermDebtCurrent"];
+    delete payload.facts["us-gaap"]!["ShortTermBorrowings"];
+    const result = computeScorecard(scorecardInput(noncurrentOnly));
+    expect(testById(result, "debt").status).toBe("data_gap");
+    expect(testById(result, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "totalDebt", value: null, period: "2026-12-31" }),
+    );
+    expect(testById(result, "roic").status).toBe("data_gap");
+    expect(testById(result, "debt").reason).toMatch(/will not assume it is zero/i);
+    expect(testById(result, "roic").reason).toMatch(/will not assume it is zero/i);
+    expect(result.tests.filter((test) => test.status === "scored")).toHaveLength(3);
+
+    const olderNoncurrentOnly = companyRecord();
+    const olderPayload = olderNoncurrentOnly.payload as SyntheticPayload;
+    delete olderPayload.facts["us-gaap"]!["LongTermDebtCurrent"];
+    delete olderPayload.facts["us-gaap"]!["ShortTermBorrowings"];
+    olderPayload.facts["us-gaap"]!["LongTermDebtNoncurrent"]!.units.USD = [
+      point(200, 2025, 723),
+    ];
+    const olderResult = computeScorecard(scorecardInput(olderNoncurrentOnly));
+    expect(testById(olderResult, "debt").status).toBe("data_gap");
+    expect(testById(olderResult, "roic").status).toBe("data_gap");
+  });
+
+  it("matches annual cash periods by end date even when fiscal-year labels differ", () => {
+    const record = companyRecord();
+    const concepts = [
+      "NetIncomeLoss",
+      "Revenues",
+      "NetCashProvidedByUsedInOperatingActivities",
+      "PaymentsToAcquirePropertyPlantAndEquipment",
+    ];
+    const payload = record.payload as SyntheticPayload;
+    concepts.forEach((name, conceptIndex) => {
+      for (const entry of payload.facts["us-gaap"]![name]!.units.USD) {
+        entry.fy = Number(entry.end!.slice(0, 4)) + conceptIndex + 10;
+      }
+    });
+
+    const result = computeScorecard(scorecardInput(record));
+    expect(testById(result, "cash").status).toBe("scored");
+    expect(testById(result, "cash").inputs).toContainEqual(
+      expect.objectContaining({ name: "freeCashFlowTotal", period: "2026-12-31,2025-12-31,2024-12-31" }),
+    );
+  });
+
+  it("matches annual cash periods across non-December fiscal ends by end date and duration", () => {
+    const record = companyRecord();
+    const concepts = [
+      "NetIncomeLoss",
+      "Revenues",
+      "NetCashProvidedByUsedInOperatingActivities",
+      "PaymentsToAcquirePropertyPlantAndEquipment",
+    ];
+    const endOffsets = [0, 2, -1, 1];
+    const payload = record.payload as SyntheticPayload;
+    concepts.forEach((name, conceptIndex) => {
+      for (const entry of payload.facts["us-gaap"]![name]!.units.USD) {
+        const fiscalYear = entry.end!.slice(0, 4);
+        const end = Date.parse(`${fiscalYear}-11-30`) + endOffsets[conceptIndex]! * 86_400_000;
+        entry.end = new Date(end).toISOString().slice(0, 10);
+        entry.start = new Date(end - 364 * 86_400_000).toISOString().slice(0, 10);
+      }
+    });
+
+    const result = computeScorecard(scorecardInput(record));
+    expect(testById(result, "cash").status).toBe("scored");
+    expect(testById(result, "cash").inputs).toContainEqual(
+      expect.objectContaining({ name: "freeCashFlowTotal", period: "2026-11-30,2025-11-30,2024-11-30" }),
+    );
+  });
+
+  it("rejects stale TTM operating, interest, tax, and EPS facts instead of scoring them", () => {
+    const record = companyRecord();
+    const payload = record.payload as SyntheticPayload;
+    const staleInputs = [
+      ["OperatingIncomeLoss", 800],
+      ["DepreciationDepletionAndAmortization", 801],
+      ["InterestExpense", 802],
+      ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", 803],
+      ["IncomeTaxExpenseBenefit", 804],
+      ["EarningsPerShareDiluted", 805],
+    ] as const;
+    for (const [name, conceptIndex] of staleInputs) {
+      const unit = name === "EarningsPerShareDiluted" ? "USD/shares" : "USD";
+      setConcept(payload, "us-gaap", name, unit, [
+        annual(1_000_000_000_000, 2018, conceptIndex),
+      ]);
+    }
+
+    const result = computeScorecard(scorecardInput(record));
+    for (const id of ["debt", "roic", "valuation"] as const) {
+      expect(testById(result, id).status).toBe("data_gap");
+      expect(result.dataGaps).toContainEqual(
+        expect.objectContaining({ code: "stale_ttm_input", testId: id }),
+      );
+    }
+    expect(testById(result, "debt").inputs).toContainEqual(
+      expect.objectContaining({ name: "ebitda", value: null }),
+    );
   });
 
   it("leaves the overall score null below the minimum scored-test count", () => {

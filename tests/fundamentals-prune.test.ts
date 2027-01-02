@@ -55,6 +55,16 @@ describe("fundamentals cache pruning", () => {
     expect(netIncome?.end).toBe("2027-01-15");
     expect(netIncome?.form).toBe("10-K");
     expect(netIncome?.accn).toContain("0000000000");
+    expect(retained["LongTermDebt"]?.units?.USD).toHaveLength(2);
+    expect(retained["DebtCurrent"]?.units?.USD).toHaveLength(2);
+    expect(retained["LongTermDebtAndFinanceLeaseObligations"]?.units?.USD).toHaveLength(2);
+    expect(retained["InterestExpenseDebt"]?.units?.USD).toHaveLength(2);
+    expect(retained["InterestAndDebtExpense"]?.units?.USD).toHaveLength(2);
+    expect(retained["InterestExpenseNonoperating"]?.units?.USD).toHaveLength(2);
+    expect(retained["InterestExpenseNonOperating"]?.units?.USD).toHaveLength(2);
+    expect(retained["DepreciationAndAmortization"]?.units?.USD).toHaveLength(2);
+    expect(retained["Depreciation"]?.units?.USD).toHaveLength(2);
+    expect(retained["AmortizationOfIntangibleAssets"]?.units?.USD).toHaveLength(2);
   });
 
   it("drops concepts outside the allow-list", () => {
@@ -213,8 +223,8 @@ describe("fundamentals cache pruning", () => {
     expect(isCurrentPruningVersion({ facts: {} })).toBe(false);
   });
 
-  it("treats rows from pruning version 2 as stale", () => {
-    expect(isCurrentPruningVersion({ pruningVersion: 2, facts: {} })).toBe(false);
+  it("treats rows from earlier pruning versions as stale", () => {
+    expect(isCurrentPruningVersion({ pruningVersion: 5, facts: {} })).toBe(false);
   });
 
   it("computes the same facts from a pruned payload as from the full one", () => {

@@ -235,8 +235,12 @@ watchlist:
 ai:
   model:                 # installed Ollama model names, per AI point
     primary: "gemma4:31b"  # chosen Dec 30, 2026 bake-off
-    fast: "gemma4:12b" # favored over"qwen3.5:9b" in Jan 1, 2027 bake-off
+    # AI-10 uses this seed value directly so a stale stored profile cannot select another model.
+    fast: "gemma4:12b" # Selected by the Jan 1, 2027 bake-off
     embedder: "TBD-by-evals-embedder"  # deferred to Phase 2 retrieval evals
+  explanationQueueConcurrency: 1 # range 1-4; default stays conservative pending local-model benchmarks
+  scorecardExplanationMaxOutputTokens: 256 # range 64-512; caps short AI-10 output
+  scorecardExplanationKeepAliveSeconds: 300 # range 0-3600; Ollama model keep-alive
   temperature:           # ratio, range 0-1; low = less random
     classification: 0.2
     explanation: 0.3
@@ -247,6 +251,8 @@ ai:
     default: 32768
     longFiling: 65536
   promptVersion: latest  # versioned prompt files; change requires evals
+  promptVersions:
+    ai10: ai10/v1
   citationRequired: true # evidence mechanics; unsupported claims are
                          # dropped by validators regardless (invariant)
   confidenceFloor:       # ratio, range 0-0.95, per AI point

@@ -462,7 +462,7 @@ which output and whether validation passed.
 | Column | Type | Key / constraint | Meaning |
 | --- | --- | --- | --- |
 | `ai_call_id` | `TEXT` | PK | Example `ai_demo_001`. |
-| `ai_point` | `TEXT` | NOT NULL | `AI-1` through `AI-9`. |
+| `ai_point` | `TEXT` | NOT NULL | `AI-1` through `AI-10`. |
 | `dataset_id` | `TEXT` | FK → `datasets.dataset_id`, NULL | Provenance of inputs. |
 | `provider` | `TEXT` | NOT NULL | Example `ollama`; hosted providers only for demo data. |
 | `model` | `TEXT` | NOT NULL | Configured model identifier. |
@@ -479,6 +479,9 @@ which output and whether validation passed.
 | `number_check` | `TEXT` | NOT NULL | `passed`, `failed`, `not_applicable`. |
 | `confidence` | `REAL` | NULL, 0–1 | Model-reported confidence when the contract includes it. |
 | `latency_ms` | `INTEGER` | NULL | Wall-clock latency. |
+| `queue_wait_ms` | `INTEGER` | NOT NULL DEFAULT 0 | AI-10 time spent waiting in the explicit manual or preparation queue. |
+| `validation_attempt` | `INTEGER` | NOT NULL DEFAULT 1 | AI-10 attempt number; a second attempt follows invalid output. |
+| `output_length` | `INTEGER` | NOT NULL DEFAULT 0 | AI-10 response character count, not the response text. |
 | `prompt_tokens` / `completion_tokens` | `INTEGER` | NULL | Token counts when the runtime reports them. |
 | `status` | `TEXT` | NOT NULL | `succeeded`, `invalid_output`, `unavailable`, `timeout`, `rejected`. |
 | `error_code` | `TEXT` | NULL | Example `AI_UNAVAILABLE`, `SCHEMA_INVALID`. |
@@ -487,6 +490,8 @@ which output and whether validation passed.
 | `created_at` | `TEXT` | NOT NULL | UTC timestamp. |
 
 Indexes: `(ai_point, created_at)`, `model`, `prompt_version`, `status`.
+AI-10 stores no request values or generated text in this audit row; the
+validated explanation itself is stored separately.
 
 Privacy rule: if `dataset_id` points to `real`, provider must be local. The AI
 gateway refuses hosted-provider calls containing real positions.
@@ -541,7 +546,7 @@ Indexes: `(dataset_id, ticker, superseded_at)`, `bucket_id`.
 ## 4. Phase 2+ tables
 
 Some later-phase tables are named now so Phase 1 choices do not block later
-work. Scorecards are the exception: Step 8 implements their complete schema
+work. Scorecards are the exception: Steps 8 and 9 implement their schemas
 below.
 
 | Table | Phase | Purpose | Key provenance / safety notes |
@@ -552,6 +557,7 @@ below.
 | `filing_passages` | 2 | Chunked filing text for retrieval. | Passage ID is the citation target. Filing text is untrusted data, not instruction. |
 | `passage_embeddings` | 2 | Vectors in sqlite-vec or equivalent. | Store embedding model/version; re-embed on model change. |
 | `scorecards` | 2 | Append-only five-test durability results. | See Section 4.1; non-company funds return `not_applicable`. |
+| `scorecard_explanations` | 2 | Immutable AI-10 explanations or template fallbacks for one scorecard. | See Section 4.2; keyed to `scorecard_id`, with audit and prompt metadata for AI output. |
 | `scorecard_claims` | 2 | AI-3 extracted claims with citations. | Unverified claims are dropped before display. |
 | `scenarios` / `scenario_shocks` / `stress_results` | 3 | Editable shock tables and deterministic impact results. | AI translates/challenges; engine computes. Shocks outside range are rejected. |
 | `action_cards` / `card_decisions` | 4 | Flags/sized suggestions and approve/reject/defer journal. | Starts `sized_with_funding` with a suggested dollar amount and funding source; no trade execution table exists. Stale data blocks cards. |
@@ -585,6 +591,37 @@ new row; it never rewrites an earlier result.
 
 Updates and deletes are rejected by database triggers so scorecard history is
 append-only.
+
+### 4.2 `scorecard_explanation_versions` (Step 9)
+
+Append-only explanation history for each immutable scorecard ID. AI explanations
+are created on Explain or by the explicit "Prepare explanations" action;
+preparation never runs on page load. Deterministic template summaries are stored
+when the model or prompt is unavailable or output fails validation. A new model
+or prompt version appends a replacement without rewriting older explanation
+records. Recomputing creates a new scorecard ID.
+
+| Column | Type | Key / constraint | Meaning |
+| --- | --- | --- | --- |
+| `explanation_id` | `TEXT` | PK | Unique immutable explanation version. |
+| `scorecard_id` | `TEXT` | FK → `scorecards.scorecard_id` | The exact immutable scorecard explained. |
+| `text` | `TEXT` | NOT NULL | Validated AI prose or deterministic template summary. |
+| `source` | `TEXT` | CHECK: `ai`, `template` | Identifies how the text was produced. |
+| `model` | `TEXT` | NULL for template; required for AI | Configured local model used for AI text. |
+| `prompt_version` | `TEXT` | NULL for template; required for AI | Versioned prompt used for AI text. |
+| `cited_fact_ids_json` | `TEXT` | Valid JSON | Computed scorecard fact IDs cited by the explanation. |
+| `numbers_verified` | `INTEGER` | CHECK: `0`, `1` | Whether all displayed numeric claims passed validation. |
+| `ai_call_id` | `TEXT` | FK → `ai_calls.ai_call_id`; NULL for template | Successful AI-call audit row, when applicable. |
+| `ai_unavailable_reason` | `TEXT` | NULL when not applicable | Plain-English explanation for template fallback. |
+| `fix_hint` | `TEXT` | NULL when not applicable | User-facing next step for an unavailable model or prompt. |
+| `created_at` | `TEXT` | NOT NULL | UTC creation timestamp. |
+
+Migration 009 created the original one-row table; migration 010 copied its
+contents into the versioned table and added AI-10 metrics. Database triggers
+reject updates and deletes.
+The API returns the saved explanation with `scorecardId`, `text`, `source`,
+nullable `model` and `promptVersion`, `citedFactIds`, `numbersVerified`,
+`generatedAt`, `aiUnavailableReason`, `fixHint`, and `auditId`.
 
 Cache tables are database tables with expiry columns, not Redis. Keel’s caches
 are persistent, auditable data: prices, filings, embeddings, and fundamentals.

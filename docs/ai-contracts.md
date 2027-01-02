@@ -1,8 +1,8 @@
 # Keel AI contracts
 
-Status: Phase 0 frozen candidate. Phase 1 implements AI-1 and AI-2 in detail.
-AI-3 through AI-9 are contract sketches so later phases extend the same gateway
-instead of inventing new rules.
+Status: AI-1 and AI-2 are implemented in detail; Step 9 implements AI-10 for
+scorecard explanations. AI-3 through AI-9 remain contract sketches so later
+phases extend the same gateway instead of inventing new rules.
 
 All examples use fictional tickers and dummy data. Never put real holdings,
 balances, weights, account labels, or export contents in prompts, fixtures,
@@ -36,6 +36,7 @@ percentage point.” AI-2 may turn that into a readable sentence. If AI-2 writes
 | AI-7 | 4 | Preference-learning inconsistency flags | `{inconsistencies[]}` | Suggests policy edits; never edits policy itself. | Manual review of flags; false-flag rate. |
 | AI-8 | 5 | Watchlist brief + bear case | Brief schema with fit, bear case, entry triggers | Lane gates computed in code; AI explains only. | Point-in-time screen audit; brief faithfulness. |
 | AI-9 | 2 | Embeddings / filing retrieval | Vectors + retrieved passage IDs | Hybrid keyword + vector search with metadata filters. Retrieval finds relevant text, not true text. | Recall@k on labeled queries. |
+| AI-10 | 2 | On-demand earnings-durability explanation | `{text, citedFactIds[], numbersUsed[]}` | Computed scorecard facts only; validate schema, IDs, prose, and numbers; retry once, then use deterministic summary. | Schema/evidence/number rejection, recommendation-language rejection, and fallback tests. |
 
 Temperature starting ranges from the TRD: 0–0.2 for extraction/classification,
 up to 0.5 for counterarguments. Temperature is controlled randomness: lower is
@@ -500,7 +501,60 @@ Template fallback example:
 Score 98.0. 1 violation: DEMO is unclassified. AI explanation unavailable: Ollama is not running. Start Ollama, then retry.
 ```
 
-## 6. Later AI points: contract sketches
+## 6. AI-10 contract: earnings-durability explanation
+
+AI-10 runs only when the user requests an explanation for a computed scorecard
+or explicitly starts "Prepare explanations" on the Holdings page. Preparation
+queues only missing or stale scored-holding explanations; it never runs during
+page load. The default queue concurrency is one. A manual Explain action moves
+that holding ahead of work still waiting in the queue, and preparation can be
+canceled.
+The input contains the scorecard's computed test scores, reasons, input facts,
+periods, and plain-English data gaps. It does not contain ticker, portfolio
+weights, account details, raw filing payloads, or raw XBRL concept names.
+
+The versioned prompt is `prompts/ai10-explain-scorecard/v1.md`, pinned as
+`ai10/v1`. The configured local fast model writes two or three short sentences.
+The required JSON shape is:
+
+```json
+{
+  "text": "Debt load is a relative strength. Cash generation has less complete evidence.",
+  "citedFactIds": ["test:debt:score", "test:cash:status"],
+  "numbersUsed": []
+}
+```
+
+Every cited fact ID must be supplied, every number in the text must match a
+supplied numeric fact and appear in `numbersUsed`, and the prose must not make a
+buy, sell, or hold recommendation. Schema, evidence, numeric, sentence-count,
+and recommendation checks run before display. Invalid output is rejected and
+regenerated once; a second invalid result, unavailable Ollama, or unavailable
+prompt uses the deterministic template summary with a plain-English reason and
+fix hint.
+
+The saved result records the scorecard ID, model and prompt version for
+AI-written text, cited fact IDs, number-check status, creation time, and audit
+ID. A saved AI explanation is reused only when its scorecard, configured model,
+and prompt version still match. Stale versions remain immutable and a new
+explanation is appended. Template fallbacks are stored too. Recomputing creates
+a new scorecard with no saved explanation.
+
+When an explanation is already saved, an explicit regeneration request bypasses
+reuse. A validated AI result is appended as the new version. If generation or
+validation fails, the prior saved explanation remains the latest stored version
+and the request returns an error separately; the page keeps showing the saved
+text alongside that error.
+
+The Ollama request disables thinking, caps generated output at the configured
+short-explanation limit, and uses the configured model keep-alive. AI-10 audit
+rows capture queue wait, Ollama request latency, validation attempt, configured
+model and prompt version, and output character count. AI-10 audit rows do not
+store portfolio values or explanation text. Connection refusal, timeout,
+missing model, invalid output, and other HTTP errors have distinct fallback
+reasons; timeout messages do not claim Ollama is stopped.
+
+## 7. Later AI points: contract sketches
 
 ### AI-3 filing extraction
 
@@ -546,7 +600,7 @@ search, and metadata filters such as ticker, form type, and date. Embeddings
 find passages about the same thing; they do not prove a passage is true or
 current. Citations and freshness checks remain mandatory.
 
-## 7. Model selection and bake-off process
+## 8. Model selection and bake-off process
 
 Specific primary/fast models are settled by evals on Paul’s M1 Max, not by
 reputation or by this document. Model choice is configuration (`ai.model.*`),
@@ -582,7 +636,7 @@ scripts, and CI need a programmatic local API. The two tools keep separate model
 stores, so auditioning in one does not automatically install the model in the
 other.
 
-## 8. Implementation checklist for Copilot
+## 9. Implementation checklist for Copilot
 
 - [ ] One gateway module; no direct provider calls from feature code.
 - [ ] JSON schemas for AI-1/AI-2 shared by runtime validation and tests.

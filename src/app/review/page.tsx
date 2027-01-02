@@ -1,8 +1,15 @@
 import { getEnvironment } from "@/config/environment";
+import { loadSeedConfig, resolveProfileConfig } from "@/config/loader";
 import { openKeelDatabase } from "@/db/database";
 import { reviewProgress } from "@/domain/conformity/review-progress";
 import { holdingsForDataset, type HoldingRow } from "@/domain/conformity/holdings";
 import { readLatestEvalInspection } from "@/domain/conformity/eval-inspection";
+import {
+  latestScorecardsForDataset,
+  scorecardMatchesProvenance,
+  type ScorecardWithExplanation,
+} from "@/domain/fundamentals/scorecard-store";
+import { AI10_PROMPT_VERSION } from "@/domain/fundamentals/scorecard-explanation";
 import { ReviewClient, type QueueItem, type ReviewProgress } from "./review-client";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +21,11 @@ function datasetIdFor(environment: { KEEL_DATA_SOURCE: "real" | "demo" }): strin
 
 export default async function ReviewPage() {
   const environment = getEnvironment();
+  const seed = await loadSeedConfig(process.cwd());
   const database = await openKeelDatabase({ dataSource: environment.KEEL_DATA_SOURCE });
   let queue: QueueItem[] = [];
   let holdings: HoldingRow[] = [];
+  let scorecards: ScorecardWithExplanation[] = [];
   let progress: ReviewProgress = {
     total: 0,
     manualLabels: 0,
@@ -27,7 +36,21 @@ export default async function ReviewPage() {
     classifiedWeightPct: 0,
   };
   const activeDataset = datasetIdFor(environment);
+  let explanationPolicy = seed;
   try {
+    const activeProvenance = database.db
+      .prepare("SELECT source, dataset_version FROM datasets WHERE dataset_id = ?")
+      .get(activeDataset) as
+      | { source: "real" | "demo"; dataset_version: string }
+      | undefined;
+    if (!activeProvenance || activeProvenance.source !== environment.KEEL_DATA_SOURCE) {
+      throw new Error("The active dataset does not match the configured data source.");
+    }
+    const activeProfile = database.getActiveProfile();
+    if (activeProfile) {
+      explanationPolicy = resolveProfileConfig(seed, activeProfile.params);
+    }
+
     // Aggregated value per ticker across accounts, for the whole portfolio.
     const valueRows = database.db
       .prepare(
@@ -89,6 +112,19 @@ export default async function ReviewPage() {
       .sort((left, right) => right.valueUsdCents - left.valueUsdCents);
 
     holdings = holdingsForDataset(database, activeDataset);
+    scorecards = latestScorecardsForDataset(database, activeDataset);
+    if (
+      scorecards.some(
+        (scorecard) =>
+          !scorecardMatchesProvenance(scorecard, {
+            source: activeProvenance.source,
+            datasetId: activeDataset,
+            datasetVersion: activeProvenance.dataset_version,
+          }),
+      )
+    ) {
+      throw new Error("A stored scorecard does not match the active dataset provenance.");
+    }
     progress = reviewProgress(database, activeDataset);
   } finally {
     database.close();
@@ -113,7 +149,11 @@ export default async function ReviewPage() {
         initialProgress={progress}
         initialQueue={queue}
         initialHoldings={holdings}
+        initialScorecards={scorecards}
         initialInspection={inspection}
+        explanationConcurrency={explanationPolicy.ai.explanationQueueConcurrency}
+        explanationModel={seed.ai.model.fast}
+        explanationPromptVersion={explanationPolicy.ai.promptVersions.ai10 ?? AI10_PROMPT_VERSION}
       />
     </section>
   );

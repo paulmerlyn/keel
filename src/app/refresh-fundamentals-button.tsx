@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { refreshOutcomeGroups } from "./refresh-outcome-groups";
 import { withoutTrailingPeriod } from "./ui-copy";
 
 interface RefreshOutcome {
   ticker: string;
   status: "fetched" | "cached" | "failed" | "data_gap";
+  reasonCode: "foreign_filer_partial" | "no_sec_record" | null;
   message: string;
 }
 
@@ -17,6 +19,30 @@ interface RefreshResult {
   failed: number;
   dataGaps: number;
   outcomes: RefreshOutcome[];
+}
+
+export function RefreshDetails({ outcomes }: { outcomes: RefreshOutcome[] }) {
+  return (
+    <div className="refresh-details">
+      <p className="small-text">Details by outcome</p>
+      {refreshOutcomeGroups(outcomes).map((group) => (
+        <details key={group.key}>
+          <summary>
+            {group.tickers.length} {group.label}
+          </summary>
+          <ul className="callout-list small-text">
+            {group.subgroups.map((subgroup) => (
+              <li key={subgroup.reason}>
+                {group.subgroups.length > 1 ? `${subgroup.tickers.join(", ")} — ` : ""}
+                {group.subgroups.length === 1 ? `${subgroup.tickers.join(", ")}: ` : ""}
+                {withoutTrailingPeriod(subgroup.reason)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -100,16 +126,7 @@ export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
                 {result.failed} failed · {result.dataGaps} data gaps
               </p>
               {result.outcomes.length > 0 ? (
-                <details className="refresh-details">
-                  <summary>Details</summary>
-                  <ul className="callout-list small-text">
-                    {result.outcomes.map((outcome) => (
-                      <li key={outcome.ticker}>
-                        {outcome.ticker}: {withoutTrailingPeriod(outcome.message)}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                <RefreshDetails outcomes={result.outcomes} />
               ) : null}
             </>
           )}

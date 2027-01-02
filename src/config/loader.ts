@@ -131,9 +131,13 @@ const configSchema = z.object({
   }).strict(),
   ai: z.object({
     model: z.object({ primary: z.string().min(1), fast: z.string().min(1), embedder: z.string().min(1) }).strict(),
+    explanationQueueConcurrency: z.number().int().min(1).max(4),
+    scorecardExplanationMaxOutputTokens: z.number().int().min(64).max(512),
+    scorecardExplanationKeepAliveSeconds: z.number().int().min(0).max(3600),
     temperature: z.record(z.string(), z.number().min(0).max(1)),
     contextTokens: z.object({ default: z.number().int().min(4096).max(131072), longFiling: z.number().int().min(4096).max(131072) }).strict(),
     promptVersion: z.string().min(1),
+    promptVersions: z.record(z.string(), z.string().min(1)).default({}),
     citationRequired: z.boolean(),
     confidenceFloor: z.record(z.string(), z.number().min(0).max(0.95)),
   }).strict(),

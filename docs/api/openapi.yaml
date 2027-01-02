@@ -1,17 +1,20 @@
 openapi: 3.1.0
 info:
   title: Keel API
-  version: 1.4.0
+  version: 1.5.0
   summary: Local-first portfolio policy and earnings-analysis API.
   x-keel-contract-status: frozen
   x-keel-frozen-on: '2026-12-29'
   x-keel-revised-on: '2027-01-02'
-  x-keel-revision: '1.4.0 Step 8 deterministic scorecards; see docs/adr/0014-earnings-durability-scorecards.md (1.3.4: ADR 0013; 1.3.0 snapshot as-of date, computedAt, etf_gold instrument type; see docs/adr/0009-snapshot-dates-and-gold-type.md; 1.2.0: ADR 0008; 1.1.0: ADR 0007)'
+  x-keel-revision: '1.5.0 Step 9 scorecard display and AI-10 explanations; see docs/adr/0015-scorecard-display-and-explanations.md (1.4.0: ADR 0014 deterministic scorecards; 1.3.4: ADR 0013; 1.3.0 snapshot as-of date, computedAt, etf_gold instrument type; see docs/adr/0009-snapshot-dates-and-gold-type.md; 1.2.0: ADR 0008; 1.1.0: ADR 0007)'
   x-keel-frozen-scope: Phase 1 endpoints and the ErrorResponse shape
   description: |
     Frozen Phase 1 contract, agreed by Paul on December 29, 2026. The freeze
-    covers the Phase 1 endpoints and the `ErrorResponse` shape. Revision 1.4.0
-    implements the Step 8 Phase 2 scorecard endpoints; remaining later endpoints
+    covers the Phase 1 endpoints and the `ErrorResponse` shape.     Revision 1.5.0
+    implements Step 9 latest-scorecard listing and on-demand AI-10 explanations;
+    the Holdings page computes in a sequential user-triggered loop over the
+    existing POST endpoint, never one request per holding during page load.
+    Remaining later endpoints
     are planning stubs (`x-phase: 2` through `x-phase: 5`, or `x-phase: evals`).
     Contract changes are deliberate and recorded in an ADR.
 
@@ -822,10 +825,34 @@ paths:
                     loaded: false
                 checkedAt: '2027-01-15T21:02:00Z'
   /scorecards:
+    get:
+      tags: [Scorecards]
+      operationId: listLatestScorecards
+      summary: Read the latest scorecard and saved explanation for each ticker.
+      description: |
+        Returns latest scorecards in one response for the active dataset.
+        The Holdings page loads this data with one server-side database query;
+        it does not issue one HTTP request per holding.
+      x-phase: 2
+      responses:
+        '200':
+          description: Latest scorecards for the active dataset, each with its saved explanation if one exists.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScorecardListResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
     post:
       tags: [Scorecards]
       operationId: createScorecard
       summary: Compute and store a deterministic earnings-durability scorecard.
+      description: |
+        The Holdings page performs a sequential loop over this operation only
+        after the user selects “Compute durability scorecards”; it reports
+        progress and stores each result. This avoids a bulk endpoint and makes
+        no per-holding requests on page load. Cached fundamentals and imported
+        prices are used; no AI or SEC request is made.
       x-phase: 2
       requestBody:
         required: true
@@ -881,6 +908,45 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503':
           description: Configuration could not be validated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /scorecards/{ticker}/explanation:
+    post:
+      tags: [Scorecards]
+      operationId: explainScorecard
+      summary: Create or return the saved explanation for the latest scorecard.
+      description: |
+        AI-10 uses only computed scorecard facts and the configured local fast
+        model. Invalid output is regenerated once; if it still fails validation
+        or Ollama is unavailable, a deterministic template is stored when there
+        is no saved explanation. Repeated requests return the stored valid AI
+        explanation unless regeneration is explicitly requested. During
+        regeneration, a failed attempt leaves the prior saved explanation
+        unchanged and returns an error. A recomputed scorecard has a new ID and
+        therefore starts without a saved explanation.
+      x-phase: 2
+      parameters:
+        - name: ticker
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,23}$' }
+        - name: x-keel-regenerate
+          in: header
+          required: false
+          description: Set to true to request a new explanation even when a matching AI explanation is already saved.
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: AI explanation or deterministic template fallback.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScorecardExplanation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503':
+          description: The explanation could not be regenerated; any previously saved explanation remains unchanged.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1664,6 +1730,7 @@ components:
             properties:
               ticker: { type: string }
               status: { type: string, enum: [fetched, cached, failed, data_gap] }
+              reasonCode: { type: [string, 'null'], enum: [foreign_filer_partial, no_sec_record, null] }
               message: { type: string }
     ClassificationReviewItem:
       type: object
@@ -1882,7 +1949,7 @@ components:
         overallThresholds:
           type: array
           items: { $ref: '#/components/schemas/ScorecardThreshold' }
-        provenance: { $ref: '#/components/schemas/ScorecardProvenance' }
+        provenance: { $ref: '#/components/schemas/Provenance' }
         tests:
           type: array
           minItems: 5
@@ -1891,6 +1958,41 @@ components:
         dataGaps:
           type: array
           items: { $ref: '#/components/schemas/ScorecardDataGap' }
+    ScorecardExplanation:
+      type: object
+      required: [scorecardId, text, source, model, promptVersion, citedFactIds, numbersVerified, generatedAt, aiUnavailableReason, fixHint, auditId]
+      properties:
+        scorecardId: { type: string }
+        text: { type: string }
+        source: { type: string, enum: [ai, template] }
+        model: { type: [string, 'null'] }
+        promptVersion: { type: [string, 'null'] }
+        citedFactIds:
+          type: array
+          items: { type: string }
+        numbersVerified: { type: boolean }
+        generatedAt: { type: string, format: date-time }
+        aiUnavailableReason: { type: [string, 'null'] }
+        fixHint: { type: [string, 'null'] }
+        auditId: { type: [string, 'null'] }
+    ScorecardWithExplanation:
+      allOf:
+        - { $ref: '#/components/schemas/ScorecardResponse' }
+        - type: object
+          required: [explanation]
+          properties:
+            explanation:
+              oneOf:
+                - { $ref: '#/components/schemas/ScorecardExplanation' }
+                - { type: 'null' }
+    ScorecardListResponse:
+      type: object
+      required: [provenance, scorecards]
+      properties:
+        provenance: { $ref: '#/components/schemas/ScorecardProvenance' }
+        scorecards:
+          type: array
+          items: { $ref: '#/components/schemas/ScorecardWithExplanation' }
     LaterPhaseResult:
       type: object
       description: |

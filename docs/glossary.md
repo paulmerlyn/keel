@@ -166,10 +166,10 @@ lets Keel read reported numbers reliably instead of scraping formatted text.
 
 ## AI and system terms
 
-**AI-1 through AI-9** — Keel's nine numbered model touchpoints, such as
+**AI-1 through AI-10** — Keel's numbered model touchpoints, such as
 classification, drift explanation, filing extraction, scenario translation,
-action-card drafting, and filing retrieval. Each has its own contract,
-guardrail, and evaluation.
+action-card drafting, filing retrieval, and scorecard explanation. Each has
+its own contract, guardrail, and evaluation.
 
 **AI unavailable** — The local model cannot answer right now: Ollama stopped or
 crashed, model not downloaded or still loading, out of memory, wrong configured

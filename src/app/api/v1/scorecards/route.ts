@@ -5,7 +5,11 @@ import { openKeelDatabase } from "@/db/database";
 import { computeScorecard } from "@/domain/fundamentals/scorecard";
 import { latestPrice } from "@/domain/fundamentals/facts";
 import { readCachedFundamentals } from "@/domain/fundamentals/sec";
-import { storeScorecard } from "@/domain/fundamentals/scorecard-store";
+import {
+  latestScorecardsForDataset,
+  scorecardMatchesProvenance,
+  storeScorecard,
+} from "@/domain/fundamentals/scorecard-store";
 import { isSafeDeployment } from "@/guardrails/deployment";
 
 export const dynamic = "force-dynamic";
@@ -93,6 +97,7 @@ export async function POST(request: Request): Promise<Response> {
         });
       }
     }
+
     const profileVersion = activeProfile?.profileVersion ?? policy.profile.version;
     const fundamentals = readCachedFundamentals(database, parsed.data.ticker);
     const expectedFundamentalsSource = dataset.source === "demo" ? "demo" : "sec";
@@ -124,6 +129,65 @@ export async function POST(request: Request): Promise<Response> {
     });
     const scorecard = storeScorecard(database, result);
     return Response.json(scorecard, { status: 201 });
+  } finally {
+    database.close();
+  }
+}
+
+export async function GET(): Promise<Response> {
+  let environment;
+  try {
+    environment = getEnvironment();
+  } catch {
+    return errorResponse(
+      503,
+      "CONFIG_VALIDATION",
+      "Keel configuration could not be validated; the service is unavailable.",
+    );
+  }
+  if (!isSafeDeployment(environment)) {
+    return errorResponse(
+      403,
+      "SCORECARD_REFUSED",
+      "Scorecard access is refused because this deployment configuration is unsafe.",
+    );
+  }
+
+  const database = await openKeelDatabase({ dataSource: environment.KEEL_DATA_SOURCE });
+  try {
+    const datasetId = datasetIdFor(environment);
+    const dataset = database.db
+      .prepare("SELECT source, dataset_version FROM datasets WHERE dataset_id = ?")
+      .get(datasetId) as
+      | { source: "real" | "demo"; dataset_version: string }
+      | undefined;
+    if (!dataset) {
+      return errorResponse(404, "NOT_FOUND", "No active dataset is available for scorecard retrieval.");
+    }
+    if (dataset.source !== environment.KEEL_DATA_SOURCE) {
+      return errorResponse(403, "DATA_PROVENANCE", "The active dataset does not match the configured data source.");
+    }
+    const scorecards = latestScorecardsForDataset(database, datasetId);
+    if (
+      scorecards.some(
+        (scorecard) =>
+          !scorecardMatchesProvenance(scorecard, {
+            source: dataset.source,
+            datasetId,
+            datasetVersion: dataset.dataset_version,
+          }),
+      )
+    ) {
+      return errorResponse(403, "DATA_PROVENANCE", "A scorecard does not match the active dataset provenance.");
+    }
+    return Response.json({
+      provenance: {
+        source: dataset.source,
+        datasetId,
+        datasetVersion: dataset.dataset_version,
+      },
+      scorecards,
+    });
   } finally {
     database.close();
   }
