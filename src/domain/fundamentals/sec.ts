@@ -355,6 +355,12 @@ export function fundamentalsAreStale(
   budgetDays: number,
   now: Date = new Date(),
 ): boolean {
+  if (
+    record.source === "sec" &&
+    (record.pruningVersion ?? 0) !== CACHE_PRUNING_VERSION
+  ) {
+    return true;
+  }
   const fetchedAt = new Date(record.fetchedAt).getTime();
   if (Number.isNaN(fetchedAt)) return true;
   const ageDays = (now.getTime() - fetchedAt) / 86_400_000;

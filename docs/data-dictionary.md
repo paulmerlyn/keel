@@ -538,10 +538,11 @@ expired according to configuration.
 
 Indexes: `(dataset_id, ticker, superseded_at)`, `bucket_id`.
 
-## 4. Later-phase tables (sketched, not Phase 1)
+## 4. Phase 2+ tables
 
-These tables are named now so Phase 1 choices do not block later work. Their
-full column definitions belong in the phase that implements them.
+Some later-phase tables are named now so Phase 1 choices do not block later
+work. Scorecards are the exception: Step 8 implements their complete schema
+below.
 
 | Table | Phase | Purpose | Key provenance / safety notes |
 | --- | ---: | --- | --- |
@@ -550,13 +551,40 @@ full column definitions belong in the phase that implements them.
 | `filings` | 2 | Filing metadata and local text pointers. | SEC accession number, form type, filed date, period end. Form 20-F is the foreign-company annual report. |
 | `filing_passages` | 2 | Chunked filing text for retrieval. | Passage ID is the citation target. Filing text is untrusted data, not instruction. |
 | `passage_embeddings` | 2 | Vectors in sqlite-vec or equivalent. | Store embedding model/version; re-embed on model change. |
-| `scorecards` | 2 | Five-test durability results, verdict, confidence, gaps. | ADRs/ETFs/cash may return explicit data gaps instead of scores. |
+| `scorecards` | 2 | Append-only five-test durability results. | See Section 4.1; non-company funds return `not_applicable`. |
 | `scorecard_claims` | 2 | AI-3 extracted claims with citations. | Unverified claims are dropped before display. |
 | `scenarios` / `scenario_shocks` / `stress_results` | 3 | Editable shock tables and deterministic impact results. | AI translates/challenges; engine computes. Shocks outside range are rejected. |
 | `action_cards` / `card_decisions` | 4 | Flags/sized suggestions and approve/reject/defer journal. | Starts `sized_with_funding` with a suggested dollar amount and funding source; no trade execution table exists. Stale data blocks cards. |
 | `watchlist_screens` / `watchlist_candidates` | 5 | Point-in-time screen runs by lane, intended bucket, gates, briefs, triggers, expiry. | No lookahead. Candidates may qualify for multiple lanes but are deduplicated under one primary lane. AI explains; gates compute. |
 | `eval_datasets` / `eval_cases` / `eval_runs` / `eval_results` | All | Labeled cases, model/prompt runs, metrics, regressions. | Real-derived labels local/gitignored; committed fixtures synthetic/public. |
 | `thesis_notes` | 2+ | User thesis and kill criteria per holding. | User-authored; local-only if it references real holdings. |
+
+### 4.1 `scorecards` (Step 8)
+
+One immutable row per deterministic scorecard computation. Recomputing adds a
+new row; it never rewrites an earlier result.
+
+| Column | Type | Key / constraint | Meaning |
+| --- | --- | --- | --- |
+| `scorecard_id` | `TEXT` | PK | Opaque ID; demo IDs use the `scr_demo_` prefix. |
+| `dataset_id` | `TEXT` | FK → `datasets.dataset_id` | Dataset provenance. |
+| `ticker` | `TEXT` | FK → `instruments.ticker` | Scored instrument. |
+| `computed_at` | `TEXT` | NOT NULL | UTC computation timestamp. |
+| `profile_version` | `INTEGER` | FK → `policy_profiles.profile_version` | Active profile used. |
+| `policy_version` | `INTEGER` | NOT NULL | Policy version used for the result. |
+| `computation_version` | `TEXT` | NOT NULL | Deterministic algorithm version. |
+| `status` | `TEXT` | CHECK: `scored`, `data_gap`, `not_applicable` | Overall result state. |
+| `score` | `REAL` | NULL or 0–100 | Weighted score; null when too few tests score. |
+| `traffic_light` | `TEXT` | NULL or `green`, `amber`, `red` | Derived from configured score cutoffs. |
+| `confidence` | `REAL` | 0–1 | Deterministic data-completeness measure, not a probability of return. |
+| `confidence_inputs_json` | `TEXT` | Valid JSON | Factors, freshness budgets, and configured weights. |
+| `provenance_json` | `TEXT` | Valid JSON | Source, dataset version, fundamentals fetched-at, price date, and periods used. |
+| `tests_json` | `TEXT` | Valid JSON | Five test states, scores, inputs, periods, thresholds, and reasons. |
+| `data_gaps_json` | `TEXT` | Valid JSON | Explicit missing-data and price-history gaps. |
+| `result_json` | `TEXT` | Valid JSON | Complete API response body, including the scorecard ID. |
+
+Updates and deletes are rejected by database triggers so scorecard history is
+append-only.
 
 Cache tables are database tables with expiry columns, not Redis. Keel’s caches
 are persistent, auditable data: prices, filings, embeddings, and fundamentals.

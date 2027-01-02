@@ -8,6 +8,7 @@ import {
   resolveCik,
   SecFetchError,
 } from "@/domain/fundamentals/sec";
+import { CACHE_PRUNING_VERSION } from "@/domain/fundamentals/prune";
 
 const TICKERS_PAYLOAD = {
   "0": { cik_str: 1234567, ticker: "DEMO", title: "Example Demo Company" },
@@ -164,8 +165,26 @@ describe("fundamentals cache", () => {
       sicDescription: "Example Software Services",
       payload: {},
       fetchedAt: "2027-01-01T00:00:00.000Z",
+      pruningVersion: CACHE_PRUNING_VERSION,
     };
     expect(fundamentalsAreStale(record, 7, new Date("2027-01-20T00:00:00.000Z"))).toBe(true);
     expect(fundamentalsAreStale(record, 7, new Date("2027-01-03T00:00:00.000Z"))).toBe(false);
+  });
+
+  it("treats fundamentals from an older pruning version as stale", () => {
+    const record = {
+      ticker: "SYNTH",
+      cik: "0000000000",
+      source: "sec" as const,
+      formType: "10-K",
+      periodEnd: "2027-01-15",
+      isForeignFiler: false,
+      sicCode: 7372,
+      sicDescription: "Example Software Services",
+      payload: {},
+      fetchedAt: "2027-01-19T00:00:00.000Z",
+      pruningVersion: CACHE_PRUNING_VERSION - 1,
+    };
+    expect(fundamentalsAreStale(record, 365, new Date("2027-01-20T00:00:00.000Z"))).toBe(true);
   });
 });

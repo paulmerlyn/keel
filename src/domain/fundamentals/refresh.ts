@@ -1,6 +1,5 @@
 import type { KeelDatabase } from "@/db/database";
 import type { KeelConfig } from "@/config/loader";
-import { CACHE_PRUNING_VERSION } from "./prune";
 import {
   fetchFundamentals,
   fundamentalsAreStale,
@@ -86,12 +85,6 @@ export async function refreshFundamentals(
 
   for (const ticker of needing) {
     const existing = readCachedFundamentals(database, ticker);
-    // A row cached by an older pruning version is refetched so the cache
-    // converges on the current shape.
-    const outdatedPruning =
-      existing !== null &&
-      existing.source === "sec" &&
-      (existing.pruningVersion ?? 0) !== CACHE_PRUNING_VERSION;
     // A row cached before migration 007 has no SIC code. It is refetched so
     // the sector evidence converges without a manual cache clear.
     const missingSic =
@@ -99,7 +92,6 @@ export async function refreshFundamentals(
     if (
       existing &&
       !fundamentalsAreStale(existing, budgetDays, now) &&
-      !outdatedPruning &&
       !missingSic
     ) {
       // A foreign filer's XBRL is partial, so it is a data gap even when the

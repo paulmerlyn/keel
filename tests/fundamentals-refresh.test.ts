@@ -172,6 +172,28 @@ describe("fundamentals refresh logic", () => {
     database.close();
   });
 
+  it("refetches a fresh row from an older pruning version", async () => {
+    const database = await seedQueuedHolding();
+    const now = new Date().toISOString();
+    database.db
+      .prepare(
+        `INSERT INTO fundamentals(ticker, cik, source, form_type, period_end, is_foreign_filer,
+          sic_code, sic_description, payload_json, fetched_at, created_at, pruning_version)
+         VALUES ('DEMO', '0001234567', 'sec', '10-K', '2027-01-15', 0, 7372, 'Example Software Services', '{}', ?, ?, 2)`,
+      )
+      .run(now, now);
+
+    const summary = await refreshFundamentals(database, {
+      datasetId: "test-portfolio",
+      policy,
+      fetchImpl: secFetchMock(),
+    });
+
+    expect(summary.fetched).toBe(1);
+    expect(summary.cached).toBe(0);
+    database.close();
+  });
+
   it("fetches a labeled holding with no fundamentals rows, then reports it cached", async () => {
     // Regression: a fully labeled portfolio with no fundamentals rows returned
     // 0 fetched / 0 fresh / 0 failed / 0 data gaps, because refresh targeted

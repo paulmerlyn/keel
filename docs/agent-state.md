@@ -1,11 +1,11 @@
-# Keel resume state (as of 2027-01-01)
+# Keel resume state (as of 2027-01-02)
 
 ## Where work stands
-- Steps 1-7 implemented and committed. HEAD is `23c2d33` (merge of the
-  gemma4:12b fast-model + progress-indicator step). Working tree clean.
+- Steps 1-7 implemented and committed. Step 8 is implemented in the working
+  tree and awaits Paul's review; it remains uncommitted.
 - Paul commits each step himself; never commit or push.
-- Phase 1 is authorized step by step. Work beyond the current step needs
-  Paul's approval. Next step is prepared separately by Paul/Muse.
+- Phase 1 is authorized step by step. Step 9 and work beyond it need Paul's
+  approval and a prepared specification.
 
 ## What Step 7 delivered
 - SEC fundamentals fetch + pruned, versioned cache (`src/domain/fundamentals/`).
@@ -17,6 +17,17 @@
 - Prompt v3: diversifiers are a role call, not a sector rule.
 - Eval runner reports agreement overall and among valid outputs.
 
+## What Step 8 delivered
+- Deterministic five-test earnings-durability scorecards, with explicit
+  inputs, periods, thresholds, data gaps, confidence factors, and provenance.
+- Append-only `scorecards` table (migration 008), plus POST and GET API
+  endpoints documented in OpenAPI 1.4.0.
+- Registry-backed scorecard defaults, documented as proposals, including
+  the assets-relative ROIC cutoff clarified by Paul.
+- Cache pruning version 3 retains 44 periods and expanded US-GAAP/IFRS
+  concepts; older SEC cache rows count as stale and are refetched.
+- Synthetic computation/API coverage; no model calls in Step 8.
+
 ## Decisions settled (do not re-litigate)
 - Fast model `gemma4:12b` (Jan 1, 2027 eval: 34/47 agreed, 0 rejected, vs
   qwen3.5:9b 28/47, 2 rejected). Primary stays `gemma4:31b`.
@@ -25,6 +36,8 @@
 - Action queue starts `sized_with_funding` (A2 revised).
 - Watchlist uses bucket-specific lanes (A3 revised).
 - Single-name cap 5%; cash/gold/ETF/mutual funds exempt.
+- ROIC is not applicable at or below the configured percentage of total
+  assets (1% proposal); if assets are unavailable, the cutoff is zero.
 
 ## Deferred items (do NOT build until asked)
 - Drift attribution is all-price only; four-way decomposition deferred until
@@ -36,6 +49,10 @@
 - IFRS concept names in `prune.ts` unvalidated against a real 20-F payload.
 - Refresh progress is indeterminate (elapsed time), not per-holding; a real
   counter needs a streaming response + ADR.
+- `scorecard.maxPeHistoryPercentile` remains unused until Paul approves a
+  historical price source; Step 8 reports `price_history_unavailable`.
+- Scorecard display and AI explanation are Step 9 work; Step 8 adds no UI or
+  model calls.
 
 ## Conventions that matter
 - Money is integer cents; percentages are percentage points (33.5 = 33.5%).

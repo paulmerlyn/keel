@@ -14,17 +14,18 @@
  */
 
 /** Bump when the allow-list or the history bound changes. */
-export const CACHE_PRUNING_VERSION = 2;
+export const CACHE_PRUNING_VERSION = 3;
 
 /**
  * How many distinct periods to keep per concept.
  *
  * The bound counts distinct period ends, not raw entries, so duplicate and
  * restated filings cannot consume the budget. Twelve distinct periods is
- * enough for trailing-twelve-month work and for multi-year durability
- * analysis.
+ * enough for trailing-twelve-month work but not five annual observations
+ * when quarterly filings are also present. Forty-four periods preserve the
+ * maximum configured ten-year annual history plus quarterly observations.
  */
-export const MAX_PERIODS_PER_CONCEPT = 12;
+export const MAX_PERIODS_PER_CONCEPT = 44;
 
 /**
  * Concepts kept in the cache.
@@ -41,7 +42,13 @@ export const RETAINED_CONCEPTS: readonly string[] = [
   "RevenueFromContractWithCustomerExcludingAssessedTax",
   "EarningsPerShareDiluted",
   "LongTermDebtNoncurrent",
+  "LongTermDebtCurrent",
+  "ShortTermBorrowings",
+  "LongTermDebtAndFinanceLeaseObligationsCurrent",
+  "LongTermDebtAndFinanceLeaseObligationsNoncurrent",
   "CashAndCashEquivalentsAtCarryingValue",
+  "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+  "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
 
   // Phase 2 durability analysis: balance sheet, returns, margins, shares.
   "Assets",
@@ -95,6 +102,7 @@ export const RETAINED_TAXONOMIES: readonly string[] = ["us-gaap", "ifrs-full", "
  */
 export const RETAINED_IFRS_CONCEPTS: readonly string[] = [
   "ProfitLoss",
+  "ProfitLossBeforeTax",
   "Revenue",
   "CashAndCashEquivalents",
   "Assets",
@@ -105,10 +113,13 @@ export const RETAINED_IFRS_CONCEPTS: readonly string[] = [
   "EarningsPerShareBasic",
   "EarningsPerShareDiluted",
   "NetCashProvidedByUsedInOperatingActivities",
+  "CashFlowsFromUsedInOperatingActivities",
   "ProfitLossFromOperatingActivities",
   "IncomeTaxExpenseContinuingOperations",
   "FinanceCosts",
   "DepreciationAndAmortisationExpense",
+  "PaymentsToAcquirePropertyPlantAndEquipment",
+  "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
   "PropertyPlantAndEquipment",
   "Goodwill",
   "Inventories",

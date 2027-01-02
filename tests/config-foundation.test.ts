@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   ConfigValidationError,
   loadSeedConfig,
+  resolveProfileConfig,
   validateKeelConfig,
   validateRegistryCompleteness,
 } from "@/config/loader";
@@ -33,6 +34,30 @@ describe("configuration foundation", () => {
     const seed = parse(readFileSync("keel.config.yaml", "utf8"));
     seed.scorecard.testWeight.valuation = 21;
     expect(() => validateKeelConfig(seed)).toThrow(ConfigValidationError);
+  });
+
+  it("fills new scorecard parameters from the seed without replacing active profile values", async () => {
+    const seed = await loadSeedConfig();
+    const olderProfile = structuredClone(seed);
+    const oldScorecard = olderProfile.scorecard as Record<string, unknown>;
+    delete oldScorecard.historyYears;
+    delete oldScorecard.minAnnualObservations;
+    delete oldScorecard.cashWindowYears;
+    delete oldScorecard.lossYearPenaltyPoints;
+    delete oldScorecard.valuationExcellentPe;
+    delete oldScorecard.minScoredTests;
+    delete oldScorecard.debtSubWeight;
+    delete oldScorecard.cashSubWeight;
+    delete oldScorecard.effectiveTaxRateMinPct;
+    delete oldScorecard.effectiveTaxRateMaxPct;
+    delete oldScorecard.minInvestedCapitalPctOfAssets;
+    delete oldScorecard.financialSicRanges;
+    delete oldScorecard.confidenceWeight;
+    olderProfile.scorecard.maxPe = 40;
+
+    const resolved = resolveProfileConfig(seed, olderProfile);
+    expect(resolved.scorecard.historyYears).toBe(5);
+    expect(resolved.scorecard.maxPe).toBe(40);
   });
 
   it("contains every leaf parameter in the seed config", async () => {

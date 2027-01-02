@@ -22,7 +22,7 @@ in documentation, fixtures, tests, or screenshots.
 | [Technical Requirements Document (TRD)](trd.md) | Living Markdown summary of architecture, features, phases, stack, privacy, and workflow. The detailed record is the PDF snapshot at `trd/keel-portfolio-trd.pdf`. | Reviewed by Paul, December 29, 2026 |
 | [Bucket policy specification](policy-spec.md) | Bucket definitions, adopted Balanced profile v1 targets, bands and caps, conformity scoring, drift attribution, classification workflow, examples, and acceptance tests. | Reviewed by Paul, December 29, 2026 |
 | [Parameter registry](parameters.md) | Every tunable parameter: group, type, default, allowed range, effect, and consumers. Seed values live in [`../keel.config.yaml`](../keel.config.yaml). | Reviewed by Paul, December 29, 2026 |
-| [API contract](api/openapi.yaml) | OpenAPI description of the Phase 1 endpoints, error shape, and dummy-data examples. “OpenAPI” is a standard machine-readable format for describing a web API. | Frozen for Phase 1, December 29, 2026 |
+| [API contract](api/openapi.yaml) | OpenAPI description of implemented endpoints, error shape, and dummy-data examples. “OpenAPI” is a standard machine-readable format for describing a web API. | Revised to 1.4.0 on January 2, 2027; see ADR 0014 |
 | [Data dictionary](data-dictionary.md) | Tables and columns, provenance tags (`real` or `demo`), and freshness rules. “Provenance” means where a dataset came from. | Reviewed by Paul, December 29, 2026 |
 | [AI contracts](ai-contracts.md) | The nine AI touchpoints (AI-1 through AI-9): inputs, required output format, guardrails, and prompt versions. | Reviewed by Paul, December 29, 2026 |
 | [Evaluation plan](evaluation.md) | How model behavior is measured: datasets, metrics, and pass thresholds. An “eval” is a measured test of model behavior against known answers. | Reviewed by Paul, December 29, 2026 |
@@ -91,8 +91,9 @@ All items must pass before Phase 1 code begins.
 - [x] TRD v2.0 reviewed by Paul on December 28, 2026.
 - [x] Bucket bands and caps: Balanced preset adopted as profile v1 (A1).
 - [x] Phase 0 documents drafted and reviewed by Paul (December 29, 2026).
-- [x] OpenAPI contract frozen for the Phase 1 endpoints; error shape agreed
-      (December 29, 2026). Later-phase endpoints remain planning stubs.
+- [x] OpenAPI contract frozen for Phase 1 endpoints; error shape agreed
+      (December 29, 2026). Step 8 scorecard endpoints were added in revision
+      1.4.0; other later-phase endpoints remain planning stubs.
 - [x] Data dictionary covers Phase 1 tables.
 - [x] A sample Vanguard CSV export has been inspected so the importer
       matches the real file format (December 29, 2026; structure recorded in

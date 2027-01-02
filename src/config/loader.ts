@@ -54,11 +54,33 @@ const configSchema = z.object({
   }).strict(),
   scorecard: z.object({
     testWeight: z.object({ debt: pct, cash: pct, roic: pct, stability: pct, valuation: pct }).strict(),
+    historyYears: z.number().int().min(3).max(10),
+    minAnnualObservations: z.number().int().min(2).max(5),
+    cashWindowYears: z.number().int().min(1).max(10),
+    lossYearPenaltyPoints: z.number().min(0).max(50),
+    valuationExcellentPe: ratio,
+    minScoredTests: z.number().int().min(1).max(5),
+    debtSubWeight: z.object({ leverage: pct, coverage: pct }).strict(),
+    cashSubWeight: z.object({ margin: pct, conversion: pct }).strict(),
+    effectiveTaxRateMinPct: z.number().min(0).max(40),
+    effectiveTaxRateMaxPct: z.number().min(0).max(40),
+    minInvestedCapitalPctOfAssets: z.number().min(0).max(25),
+    financialSicRanges: z.array(z.object({
+      start: z.number().int().min(0).max(9999),
+      end: z.number().int().min(0).max(9999),
+    }).strict()).min(1),
+    confidenceWeight: z.object({
+      testCoverage: pct,
+      historyCoverage: pct,
+      foreignEvidence: pct,
+      priceFreshness: pct,
+      fundamentalsFreshness: pct,
+    }).strict(),
     maxNetDebtToEbitda: ratio,
-    minInterestCoverage: ratio,
-    minFcfMarginPct: z.number().min(-10).max(30),
-    minFcfConversion: ratio,
-    minRoicPct: z.number().min(0).max(30),
+    minInterestCoverage: z.number().finite().min(1.01).max(10),
+    minFcfMarginPct: z.number().min(0.1).max(30),
+    minFcfConversion: z.number().min(0.01).max(1),
+    minRoicPct: z.number().min(0.1).max(30),
     maxEarningsVariability: ratio,
     maxPe: ratio,
     maxPeHistoryPercentile: pct,
@@ -197,6 +219,39 @@ function crossCheckConfig(config: KeelConfig): ConfigValidationIssue[] {
   if (weights.reduce((sum, weight) => sum + weight, 0) !== 100) {
     issues.push({ parameter: "scorecard.testWeight", message: "The five scorecard weights must sum to 100 percentage points." });
   }
+  const debtWeights = Object.values(config.scorecard.debtSubWeight);
+  if (debtWeights.reduce((sum, weight) => sum + weight, 0) !== 100) {
+    issues.push({ parameter: "scorecard.debtSubWeight", message: "Debt sub-weights must sum to 100 percentage points." });
+  }
+  const cashWeights = Object.values(config.scorecard.cashSubWeight);
+  if (cashWeights.reduce((sum, weight) => sum + weight, 0) !== 100) {
+    issues.push({ parameter: "scorecard.cashSubWeight", message: "Cash sub-weights must sum to 100 percentage points." });
+  }
+  const confidenceWeights = Object.values(config.scorecard.confidenceWeight);
+  if (confidenceWeights.reduce((sum, weight) => sum + weight, 0) !== 100) {
+    issues.push({ parameter: "scorecard.confidenceWeight", message: "Confidence weights must sum to 100 percentage points." });
+  }
+  if (config.scorecard.minAnnualObservations > config.scorecard.historyYears) {
+    issues.push({ parameter: "scorecard.minAnnualObservations", message: "The minimum observations cannot exceed the history window." });
+  }
+  if (config.scorecard.minFcfConversion >= 1) {
+    issues.push({ parameter: "scorecard.minFcfConversion", message: "The conversion gate must be below the full-conversion anchor." });
+  }
+  if (config.scorecard.minInterestCoverage <= 1) {
+    issues.push({ parameter: "scorecard.minInterestCoverage", message: "The interest-coverage gate must be above the zero-score anchor." });
+  }
+  if (config.scorecard.effectiveTaxRateMinPct > config.scorecard.effectiveTaxRateMaxPct) {
+    issues.push({ parameter: "scorecard.effectiveTaxRateMinPct", message: "The minimum tax rate cannot exceed the maximum." });
+  }
+  if (config.scorecard.valuationExcellentPe >= config.classification.fitsPreferenceMaxPe ||
+      config.classification.fitsPreferenceMaxPe >= config.scorecard.maxPe) {
+    issues.push({ parameter: "scorecard.valuationExcellentPe", message: "Valuation anchors must be ordered: excellent P/E, fits-preference P/E, then maximum P/E." });
+  }
+  for (const range of config.scorecard.financialSicRanges) {
+    if (range.start > range.end) {
+      issues.push({ parameter: "scorecard.financialSicRanges", message: "Each SIC range start must not exceed its end." });
+    }
+  }
 
   const ruleWeightKeys = [
     "fitsPreferenceBand", "qualityExpensiveBand", "diversifiersBand", "cashBand",
@@ -231,6 +286,25 @@ export function validateKeelConfig(value: unknown): KeelConfig {
   if (issues.length > 0) throw new ConfigValidationError(issues);
   if (!parsed.success) throw new ConfigValidationError(issues);
   return parsed.data;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mergeProfileOverrides(defaults: unknown, overrides: unknown): unknown {
+  if (!isRecord(defaults) || !isRecord(overrides)) return overrides;
+  const merged: Record<string, unknown> = { ...defaults };
+  for (const [key, value] of Object.entries(overrides)) {
+    merged[key] =
+      key in defaults ? mergeProfileOverrides(defaults[key], value) : value;
+  }
+  return merged;
+}
+
+/** Fill parameters absent from older stored profiles from the current seed. */
+export function resolveProfileConfig(seed: KeelConfig, profileParams: unknown): KeelConfig {
+  return validateKeelConfig(mergeProfileOverrides(seed, profileParams));
 }
 
 export async function loadSeedConfig(root = process.cwd()): Promise<KeelConfig> {

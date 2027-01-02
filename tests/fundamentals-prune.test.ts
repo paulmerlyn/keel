@@ -70,8 +70,11 @@ describe("fundamentals cache pruning", () => {
         "us-gaap": {
           NetIncomeLoss: {
             units: {
-              USD: Array.from({ length: 30 }, (_, index) =>
-                entry(1_000_000_000 + index, `${2027 - index}-01-15`),
+              USD: Array.from({ length: 60 }, (_, index) =>
+                entry(
+                  1_000_000_000 + index,
+                  new Date(Date.UTC(2027 - index, 0, 15)).toISOString().slice(0, 10),
+                ),
               ),
             },
           },
@@ -85,19 +88,56 @@ describe("fundamentals cache pruning", () => {
     expect(entries[0]?.end).toBe("2027-01-15");
   });
 
+  it("preserves five annual observations alongside intervening quarters", () => {
+    const annual = Array.from({ length: 5 }, (_, index) => {
+      const year = 2026 - index;
+      return entry(1_000_000_000 + index, `${year}-12-31`);
+    });
+    const quarters = Array.from({ length: 16 }, (_, index) => {
+      const quarterEnd = new Date(Date.UTC(2027, index * -3, 0)).toISOString().slice(0, 10);
+      return {
+        ...entry(100_000_000 + index, quarterEnd, "10-Q"),
+        start: `${quarterEnd.slice(0, 4)}-01-01`,
+        fp: "Q1",
+      };
+    });
+    const payload = {
+      facts: {
+        "us-gaap": {
+          NetIncomeLoss: { units: { USD: [...annual, ...quarters] } },
+        },
+      },
+    };
+
+    const pruned = pruneCompanyFacts(payload);
+    const entries = pruned.facts["us-gaap"]["NetIncomeLoss"]?.units?.USD ?? [];
+    const annualObservations = entries.filter((item) => item.form === "10-K");
+
+    expect(annualObservations).toHaveLength(5);
+    expect(annualObservations.map((item) => item.end)).toEqual([
+      "2026-12-31",
+      "2025-12-31",
+      "2024-12-31",
+      "2023-12-31",
+      "2022-12-31",
+    ]);
+  });
+
   it("bounds by distinct periods so duplicates cannot consume the budget", () => {
-    // Twelve distinct periods, each reported three times (original plus two
-    // restatements). The bound must still yield twelve distinct periods.
+    // Sixty distinct periods, each reported three times (original plus two
+    // restatements). The bound must still yield the full history budget.
     const duplicated = {
       facts: {
         "us-gaap": {
           NetIncomeLoss: {
             units: {
-              USD: Array.from({ length: 12 }, (_, index) => {
-                const end = `${2027 - index}-01-15`;
+              USD: Array.from({ length: 60 }, (_, index) => {
+                const end = new Date(Date.UTC(2027 - index, 0, 15))
+                  .toISOString()
+                  .slice(0, 10);
                 return [0, 1, 2].map((copy) => ({
                   ...entry(1_000_000_000 + index + copy, end),
-                  accn: `0000000000-00-0000${index}${copy}`,
+                  accn: `0000000000-00-${String(index).padStart(5, "0")}${copy}`,
                 }));
               }).flat(),
             },
@@ -171,6 +211,10 @@ describe("fundamentals cache pruning", () => {
 
   it("treats an unpruned payload as an old version", () => {
     expect(isCurrentPruningVersion({ facts: {} })).toBe(false);
+  });
+
+  it("treats rows from pruning version 2 as stale", () => {
+    expect(isCurrentPruningVersion({ pruningVersion: 2, facts: {} })).toBe(false);
   });
 
   it("computes the same facts from a pruned payload as from the full one", () => {

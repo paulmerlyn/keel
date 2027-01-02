@@ -336,15 +336,6 @@ export class KeelDatabase {
       )
       .all() as Array<{ ticker: string; instrument_type: string | null }>;
 
-    // Demo mode uses synthetic fundamentals only and never calls SEC.
-    const { seedDemoFundamentals } = await import("@/domain/fundamentals/demo");
-    seedDemoFundamentals(
-      this,
-      tickers.map((row) => row.ticker),
-      now.slice(0, 10),
-      now,
-    );
-
     for (const row of tickers) {
       const decision = classifyTicker(
         { ticker: row.ticker, instrumentType: row.instrument_type },
@@ -448,6 +439,17 @@ export async function openKeelDatabase(options: KeelDatabaseOptions = {}, root =
   await database.seedProfile(root);
   if (options.dataSource === "demo" || options.seedDemo) {
     await database.seedDemoFixture(root);
+    const tickers = database.db
+      .prepare("SELECT DISTINCT ticker FROM positions WHERE dataset_id = 'demo-portfolio'")
+      .all() as Array<{ ticker: string }>;
+    const { seedDemoFundamentals } = await import("@/domain/fundamentals/demo");
+    const now = new Date().toISOString();
+    seedDemoFundamentals(
+      database,
+      tickers.map((row) => row.ticker),
+      now.slice(0, 10),
+      now,
+    );
     await database.seedDemoSnapshot(root);
   }
   return database;

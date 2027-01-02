@@ -202,16 +202,43 @@ capital; P/E is dollars paid per $1 of annual earnings.
 | `scorecard.testWeight.roic` | pct | 20 | 0–50, sum = 100 | Return-on-capital test weight |
 | `scorecard.testWeight.stability` | pct | 20 | 0–50, sum = 100 | Earnings-stability test weight |
 | `scorecard.testWeight.valuation` | pct | 20 | 0–50, sum = 100 | Valuation test weight |
+| `scorecard.historyYears` | count | 5 (proposal) | 3–10 years | Annual net-income history requested for stability |
+| `scorecard.minAnnualObservations` | count | 3 (proposal) | 2–5, no greater than `historyYears` | Minimum annual observations before stability can score |
+| `scorecard.cashWindowYears` | count | 3 (proposal) | 1–10 years | Annual periods totaled for cash-generation ratios |
+| `scorecard.lossYearPenaltyPoints` | score | 15 (proposal) | 0–50 points per loss year | Stability points deducted for each loss year |
+| `scorecard.valuationExcellentPe` | ratio | 12 (proposal) | 1–60; below both valuation ceilings | P/E at or below this point gets the strongest valuation score |
+| `scorecard.minScoredTests` | count | 3 (proposal) | 1–5 tests | Minimum scored tests required for an overall score |
+| `scorecard.debtSubWeight.leverage` | pct | 60 (proposal) | 0–100, debt sub-weights sum to 100 | Leverage share of the debt test |
+| `scorecard.debtSubWeight.coverage` | pct | 40 (proposal) | 0–100, debt sub-weights sum to 100 | Interest-coverage share of the debt test |
+| `scorecard.cashSubWeight.margin` | pct | 50 (proposal) | 0–100, cash sub-weights sum to 100 | FCF-margin share of the cash test |
+| `scorecard.cashSubWeight.conversion` | pct | 50 (proposal) | 0–100, cash sub-weights sum to 100 | FCF-conversion share of the cash test |
+| `scorecard.effectiveTaxRateMinPct` | pct | 0 (proposal) | 0–40 | Lower bound for the effective tax rate used in NOPAT |
+| `scorecard.effectiveTaxRateMaxPct` | pct | 40 (proposal) | 0–40, at least the minimum | Upper bound for the effective tax rate used in NOPAT |
+| `scorecard.minInvestedCapitalPctOfAssets` | pct | 1 (proposal) | 0–25 | ROIC is not applicable when invested capital is at or below this percentage of total assets; if assets are unavailable, the cutoff is zero |
+| `scorecard.financialSicRanges` | list | 6000–6799 (proposal) | SIC ranges from 0–9999, start ≤ end | Marks financial companies whose debt, cash-flow, and ROIC tests are not applicable |
+| `scorecard.confidenceWeight.testCoverage` | pct | 40 (proposal) | 0–100, confidence weights sum to 100 | Confidence contribution from the fraction of tests with scores |
+| `scorecard.confidenceWeight.historyCoverage` | pct | 20 (proposal) | 0–100, confidence weights sum to 100 | Confidence contribution from annual-history coverage |
+| `scorecard.confidenceWeight.foreignEvidence` | pct | 15 (proposal) | 0–100, confidence weights sum to 100 | Confidence contribution adjusted for partial foreign-filer evidence |
+| `scorecard.confidenceWeight.priceFreshness` | pct | 10 (proposal) | 0–100, confidence weights sum to 100 | Confidence contribution from imported-price freshness |
+| `scorecard.confidenceWeight.fundamentalsFreshness` | pct | 15 (proposal) | 0–100, confidence weights sum to 100 | Confidence contribution from cached-fundamentals freshness |
 | `scorecard.maxNetDebtToEbitda` | ratio | 3.0 | 0.5–6.0 | Leverage gate; debt test, watchlist quality gate |
-| `scorecard.minInterestCoverage` | ratio | 4.0 | 1–10 | Debt-service gate; debt test |
-| `scorecard.minFcfMarginPct` | pct | 5 | −10–30 | Cash-generation gate; cash test, watchlist |
-| `scorecard.minFcfConversion` | ratio | 0.7 | 0–1.5 | FCF divided by net income floor; cash test |
-| `scorecard.minRoicPct` | pct | 10 | 0–30 | Return-on-capital gate; ROIC test, watchlist |
+| `scorecard.minInterestCoverage` | ratio | 4.0 | 1.01–10 | Debt-service gate; debt test |
+| `scorecard.minFcfMarginPct` | pct | 5 | 0.1–30 | Cash-generation gate; cash test, watchlist |
+| `scorecard.minFcfConversion` | ratio | 0.7 | 0.01–1, strictly below 1 | FCF divided by net income floor; cash test |
+| `scorecard.minRoicPct` | pct | 10 | 0.1–30 | Return-on-capital gate; ROIC test, watchlist |
 | `scorecard.maxEarningsVariability` | ratio | 0.35 | 0.05–1.0 | Earnings variability ceiling; stability test |
 | `scorecard.maxPe` | ratio | 35 | 10–80 | Absolute valuation ceiling |
 | `scorecard.maxPeHistoryPercentile` | pct | 70 | 10–95 | Valuation ceiling versus the company's own history |
 | `scorecard.trafficLight.greenMinScore` | score | 70 | 0–100, green ≥ amber | Green cutoff per test and overall |
 | `scorecard.trafficLight.amberMinScore` | score | 45 | 0–100, ordered | Amber cutoff; below it is red |
+
+The additions marked **proposal** are starting defaults for Paul to tune in
+Step 10, not settled policy. Confidence is deterministic: it combines scored
+test coverage, annual-history coverage, foreign-filer evidence, price
+freshness, and fundamentals freshness using the configured confidence weights.
+`scorecard.maxPeHistoryPercentile` remains registered but is unused until a
+historical price source is approved; the company-specific historical P/E
+percentile is reported as a `price_history_unavailable` data gap in Step 8.
 
 ## 9. Stress tests (Phase 3)
 

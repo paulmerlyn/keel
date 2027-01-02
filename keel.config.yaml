@@ -94,10 +94,34 @@ scorecard:
     roic: 20
     stability: 20
     valuation: 20
+  historyYears: 5                 # proposal; range 3-10 annual observations
+  minAnnualObservations: 3        # proposal; range 2-5, no greater than historyYears
+  cashWindowYears: 3              # proposal; range 1-10 annual periods
+  lossYearPenaltyPoints: 15       # proposal; range 0-50 points per loss year
+  valuationExcellentPe: 12        # proposal; range 1-60, below both valuation ceilings
+  minScoredTests: 3               # proposal; range 1-5 tests
+  debtSubWeight:                  # proposal; percentage points, must sum to 100
+    leverage: 60
+    coverage: 40
+  cashSubWeight:                  # proposal; percentage points, must sum to 100
+    margin: 50
+    conversion: 50
+  effectiveTaxRateMinPct: 0       # proposal; range 0-40 percent
+  effectiveTaxRateMaxPct: 40      # proposal; range 0-40 percent, at least the minimum
+  minInvestedCapitalPctOfAssets: 1 # proposal; range 0-25 percent of total assets
+  financialSicRanges:             # proposal; SIC ranges treated as financial companies
+    - start: 6000
+      end: 6799
+  confidenceWeight:               # proposal; percentage points, must sum to 100
+    testCoverage: 40
+    historyCoverage: 20
+    foreignEvidence: 15
+    priceFreshness: 10
+    fundamentalsFreshness: 15
   maxNetDebtToEbitda: 3.0       # ratio, range 0.5-6.0
-  minInterestCoverage: 4.0      # ratio, range 1-10
+  minInterestCoverage: 4.0      # ratio, range 1.01-10
   minFcfMarginPct: 5            # pct, range -10 to 30
-  minFcfConversion: 0.7         # ratio (FCF / net income), range 0-1.5
+  minFcfConversion: 0.7         # ratio (FCF / net income), range 0.01-1
   minRoicPct: 10                # pct, range 0-30
   maxEarningsVariability: 0.35  # ratio, range 0.05-1.0
   maxPe: 35                     # ratio, range 10-80

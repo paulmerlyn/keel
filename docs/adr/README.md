@@ -28,6 +28,14 @@ or silently reverse a settled question.
 | [0004](0004-csv-import-no-credentials.md) | Manual CSV import; no brokerage credentials, account aggregator, or trade path | Accepted | 2026-12-26 |
 | [0005](0005-deterministic-math-ai-interpretation.md) | Deterministic code owns numbers; AI owns interpretation and explanation | Accepted | 2026-12-26 |
 | [0006](0006-no-redis-ollama-runtime.md) | No Redis; Ollama is the model runtime and LM Studio is optional | Accepted | 2026-12-28 |
+| [0007](0007-import-contract-revision.md) | Revise the import contract to collect missing dates and account mappings | Accepted | 2026-12-31 |
+| [0008](0008-import-preview-account-hints.md) | Show safe account-recognition hints in import previews | Accepted | 2026-12-31 |
+| [0009](0009-snapshot-dates-and-gold-type.md) | Separate snapshot date from computation time and identify gold ETFs | Accepted | 2026-12-31 |
+| [0010](0010-skipped-rules-in-snapshot.md) | Declare skipped rules in conformity snapshots | Accepted | 2026-12-31 |
+| [0011](0011-registry-hint-method.md) | Record registry bucket hints as a distinct classification method | Accepted | 2026-12-31 |
+| [0012](0012-review-forcing-reasons.md) | Declare deterministic review-forcing reasons | Accepted | 2026-12-31 |
+| [0013](0013-fundamentals-refresh-endpoint.md) | Expose local fundamentals refresh with explicit outcomes | Accepted | 2026-12-31 |
+| [0014](0014-earnings-durability-scorecards.md) | Compute and store deterministic earnings-durability scorecards | Accepted | 2027-01-02 |
 
 ## Template for a new ADR
 

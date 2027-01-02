@@ -12,12 +12,11 @@ Keel is decision support, not financial advice. It never places trades.
 
 ## Status
 
-**Phase 0 documentation reviewed by Paul on December 29, 2026.** The
-repository skeleton and model-free eval dry-run runner are authorized
-Definition of Ready deliverables. Phase 1 feature coding has not started, and
-the full gate has not passed. Remaining gate items are tracked in
-`docs/README.md`; other commands, setup steps, and screens described in the
-runbook remain planned behavior until implemented.
+**Status as of January 2, 2027.** Paul passed the Definition of Ready gate for
+Phase 1 on December 30, 2026. Steps 1–7 are implemented and committed. Step 8,
+the deterministic earnings-durability scorecard computation, is implemented
+and awaiting Paul's review. See [`docs/agent-state.md`](docs/agent-state.md)
+for current work and verification status.
 
 ## Principles
 
@@ -133,9 +132,9 @@ npm run dev
 The implemented checks are `npm run lint`, `npm run typecheck`, `npm test`,
 `npm run build`, and `npm run eval:dry-run`. The eval command validates the
 committed synthetic AI-1 and AI-2 datasets only; it does not call a model.
-Configuration supports local/demo, local/real, and non-local/demo, but no
-portfolio or real-data path exists in this skeleton. The health endpoint is
-`/api/v1/health` and returns no portfolio data.
+The product supports local/demo and local/real data; non-local deployments
+serve demo data only. The health endpoint is `/api/v1/health` and returns no
+portfolio data.
 
 ## Configuration and database foundation
 

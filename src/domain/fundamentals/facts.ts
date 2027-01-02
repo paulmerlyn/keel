@@ -30,7 +30,7 @@ export interface ComputedFact {
   note?: string;
 }
 
-interface XbrlEntry {
+export interface XbrlEntry {
   start?: string;
   end?: string;
   val?: number;
@@ -45,9 +45,9 @@ interface XbrlConcept {
   units?: Record<string, XbrlEntry[]>;
 }
 
-function conceptEntries(
+export function conceptEntries(
   payload: unknown,
-  taxonomy: "us-gaap" | "dei",
+  taxonomy: "us-gaap" | "ifrs-full" | "dei",
   concept: string,
   unitName: string,
 ): XbrlEntry[] {
@@ -186,7 +186,7 @@ function ttmFromAnnualAndYtd(usable: XbrlEntry[]): XbrlEntry | null {
  * when there is no usable entry at all, so the caller records a data gap
  * instead of inventing a number.
  */
-function trailingTwelveMonths(entries: XbrlEntry[]): XbrlEntry | null {
+export function trailingTwelveMonths(entries: XbrlEntry[]): XbrlEntry | null {
   const usable = dedupeByPeriod(entries.filter((entry) => periodKind(entry) !== null));
   if (usable.length === 0) return null;
 
@@ -203,10 +203,28 @@ function trailingTwelveMonths(entries: XbrlEntry[]): XbrlEntry | null {
 }
 
 /** Latest point-in-time entry by period end. */
-function latestEntry(entries: XbrlEntry[]): XbrlEntry | null {
+export function latestEntry(entries: XbrlEntry[]): XbrlEntry | null {
   const usable = entries.filter((entry) => entry.end);
   if (usable.length === 0) return null;
   return [...usable].sort(byEndDesc)[0] ?? null;
+}
+
+/** Annual observations ordered newest first, with one filing per period end. */
+export function annualEntries(entries: XbrlEntry[]): XbrlEntry[] {
+  const byEnd = new Map<string, XbrlEntry>();
+  for (const entry of entries.filter((item) => periodKind(item) === "annual")) {
+    if (!entry.end) continue;
+    const current = byEnd.get(entry.end);
+    if (!current || (entry.accn ?? "").localeCompare(current.accn ?? "") > 0) {
+      byEnd.set(entry.end, entry);
+    }
+  }
+  return [...byEnd.values()].sort(byEndDesc);
+}
+
+/** Shared deterministic trailing P/E arithmetic for facts and scorecards. */
+export function trailingPe(priceUsdCents: number, dilutedEps: number): number {
+  return Math.round(((priceUsdCents / 100) / dilutedEps) * 100) / 100;
 }
 
 function gap(factId: string, label: string, note: string): ComputedFact {
@@ -375,11 +393,10 @@ export function computeFacts(
       note: "No imported share price is available, so trailing P/E cannot be computed.",
     });
   } else {
-    const priceUsd = price.priceUsdCents / 100;
     facts.push({
       factId: "fact_trailing_pe",
       label: "trailing price-to-earnings",
-      value: Math.round((priceUsd / eps) * 100) / 100,
+      value: trailingPe(price.priceUsdCents, eps),
       unit: "ratio",
       period: dilutedEps?.end ?? null,
       source: price.priceDate
