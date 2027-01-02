@@ -52,6 +52,9 @@
 `npm run guardrails:scan -- .next`, `npm run guardrails:precommit`,
 `git diff --check`.
 
+## Caveats
+- Any browser/UI check by an implementation model runs in demo configuration only. Verify KEEL_DATA_SOURCE=demo before starting a server for inspection; never render the real-data app into model-visible output.
+
 ## Prior chat history (if you need the reasoning, not just the state)
 - Current session transcript (Dec 31 - Jan 1, ~4.9 MB):
   `~/Library/Application Support/Code/User/workspaceStorage/eb0f69f4b8f4b6afa72c62028cd9fbdf/GitHub.copilot-chat/transcripts/b85a2c14-deb5-4567-b592-addd62a45fc7.jsonl`

@@ -103,20 +103,18 @@ export default async function ReviewPage() {
   });
 
   return (
-    <main className="min-h-screen bg-[#f6f7f4] px-6 py-12">
-      <section className="mx-auto max-w-3xl">
-        <h1 className="text-3xl font-semibold tracking-tight text-[#17231f]">Holdings</h1>
-        <p className="mt-3 text-[#52615b]">
-          Every holding in the portfolio, with the bucket Keel assigned and how it decided. Your
-          choice is stored with its reason and always wins.
-        </p>
-        <ReviewClient
-          initialProgress={progress}
-          initialQueue={queue}
-          initialHoldings={holdings}
-          initialInspection={inspection}
-        />
-      </section>
-    </main>
+    <section className="page-content">
+      <h1 className="page-heading">Holdings</h1>
+      <p className="page-intro">
+        Every holding in the portfolio, with the bucket Keel assigned and how it decided. Your
+        choice is stored with its reason and always wins.
+      </p>
+      <ReviewClient
+        initialProgress={progress}
+        initialQueue={queue}
+        initialHoldings={holdings}
+        initialInspection={inspection}
+      />
+    </section>
   );
 }

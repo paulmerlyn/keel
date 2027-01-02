@@ -2,6 +2,9 @@
 
 Plain-English definitions for finance, AI, and Keel terms. When a document uses
 one of these terms, it means what this page says. Examples use dummy data only.
+Short explanations shown by page help buttons are centralized in the
+[UI glossary module](../src/app/glossary.ts); keep those strings consistent
+with the definitions here.
 
 ## Finance terms
 

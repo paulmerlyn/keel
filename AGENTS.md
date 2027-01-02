@@ -70,6 +70,7 @@ These are safety rules, not preferences or settings:
    funding source, computed or selected by deterministic code.
 8. Safety invariants cannot be made tunable. Do not add a setting that disables
    them.
+9. Any browser/UI check by an implementation model runs in demo configuration only. Verify KEEL_DATA_SOURCE=demo before starting a server for inspection; never render the real-data app into model-visible output.
 
 ## Architecture boundaries
 

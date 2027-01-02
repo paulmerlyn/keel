@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { withoutTrailingPeriod } from "./ui-copy";
 
 interface RefreshOutcome {
   ticker: string;
@@ -50,12 +51,12 @@ export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
       const response = await fetch("/api/v1/fundamentals/refresh", { method: "POST" });
       const body = await response.json();
       if (!response.ok) {
-        setError(body?.error?.message ?? "Fundamentals could not be refreshed.");
+        setError(body?.error?.message ?? "Fundamentals could not be refreshed");
         return;
       }
       setResult(body as RefreshResult);
     } catch {
-      setError("Fundamentals could not be refreshed.");
+      setError("Fundamentals could not be refreshed");
     } finally {
       setBusy(false);
     }
@@ -63,16 +64,16 @@ export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
 
   if (demo) {
     return (
-      <p className="mt-3 text-sm text-[#52615b]">
-        Demo mode uses synthetic fundamentals and never calls SEC.
+      <p className="status-text">
+        Demo mode uses synthetic fundamentals and never calls SEC
       </p>
     );
   }
 
   return (
-    <div className="mt-3">
+    <div>
       <button
-        className="rounded-lg border border-emerald-900/20 px-4 py-2 text-sm font-semibold text-[#17231f] hover:bg-emerald-50 disabled:opacity-50"
+        className="button button-secondary"
         disabled={busy}
         onClick={() => void refresh()}
         type="button"
@@ -80,16 +81,18 @@ export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
         {busy ? "Refreshing fundamentals…" : "Refresh fundamentals"}
       </button>
       {busy ? (
-        <p className="mt-2 text-sm text-[#52615b]" role="status">
+        <p className="status-text" role="status">
           Refreshing SEC fundamentals, {elapsedSeconds}s elapsed. This can take a
           few minutes; SEC requests are rate-limited.
         </p>
       ) : null}
-      {error ? <p className="mt-2 text-sm text-red-900">{error}</p> : null}
+      {error ? (
+        <p className="status-text alert alert-danger">{withoutTrailingPeriod(error)}</p>
+      ) : null}
       {result ? (
-        <div className="mt-2 text-sm text-[#52615b]">
+        <div className="status-text">
           {result.skipped ? (
-            <p>{result.reason}</p>
+            <p>{withoutTrailingPeriod(result.reason ?? "")}</p>
           ) : (
             <>
               <p>
@@ -97,13 +100,16 @@ export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
                 {result.failed} failed · {result.dataGaps} data gaps
               </p>
               {result.outcomes.length > 0 ? (
-                <ul className="mt-1 space-y-1 text-xs text-[#65716c]">
-                  {result.outcomes.map((outcome) => (
-                    <li key={outcome.ticker}>
-                      {outcome.ticker}: {outcome.message}
-                    </li>
-                  ))}
-                </ul>
+                <details className="refresh-details">
+                  <summary>Details</summary>
+                  <ul className="callout-list small-text">
+                    {result.outcomes.map((outcome) => (
+                      <li key={outcome.ticker}>
+                        {outcome.ticker}: {withoutTrailingPeriod(outcome.message)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               ) : null}
             </>
           )}

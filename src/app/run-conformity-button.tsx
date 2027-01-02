@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { withoutTrailingPeriod } from "./ui-copy";
 
 export function RunConformityButton() {
   const [busy, setBusy] = useState(false);
@@ -17,28 +18,30 @@ export function RunConformityButton() {
       });
       if (!response.ok) {
         const body = await response.json();
-        setMessage(body?.error?.message ?? "Conformity could not be run.");
+        setMessage(body?.error?.message ?? "Conformity could not be run");
         return;
       }
       window.location.reload();
     } catch {
-      setMessage("Conformity could not be run.");
+      setMessage("Conformity could not be run");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="mt-3">
+    <div>
       <button
-        className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="button button-primary"
         disabled={busy}
         onClick={() => void run()}
         type="button"
       >
         Run conformity
       </button>
-      {message ? <p className="mt-2 text-sm text-red-900">{message}</p> : null}
+      {message ? (
+        <p className="status-text alert alert-danger">{withoutTrailingPeriod(message)}</p>
+      ) : null}
     </div>
   );
 }

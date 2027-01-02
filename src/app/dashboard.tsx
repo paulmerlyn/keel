@@ -1,4 +1,13 @@
 import type { SnapshotRecord } from "@/domain/conformity/snapshot";
+import Link from "next/link";
+import { BucketBadge, bucketClass } from "./bucket-badge";
+import {
+  conformitySummary,
+  skippedRuleLabel,
+  skippedRuleMessage,
+  violationMessage,
+} from "./dashboard-copy";
+import { HelpTip } from "./help-tip";
 import { RunConformityButton } from "./run-conformity-button";
 import { RefreshFundamentalsButton } from "./refresh-fundamentals-button";
 
@@ -7,10 +16,6 @@ function formatUsd(cents: number): string {
     style: "currency",
     currency: "USD",
   });
-}
-
-function bucketLabel(bucket: string): string {
-  return bucket.replace(/_/g, " ");
 }
 
 /**
@@ -32,7 +37,6 @@ function formatAsOf(value: string): string {
 function bandPosition(bucket: {
   weightPct: number;
   band: [number, number];
-  status: string;
 }): string {
   const [minPct, maxPct] = bucket.band;
   if (bucket.weightPct < minPct) {
@@ -43,6 +47,12 @@ function bandPosition(bucket: {
   }
   return `${(maxPct - bucket.weightPct).toFixed(1)} pp of headroom`;
 }
+
+const severityGroups = [
+  { severity: "critical", label: "Critical" },
+  { severity: "warn", label: "Warnings" },
+  { severity: "info", label: "Information" },
+] as const;
 
 export function Dashboard({
   snapshot,
@@ -57,96 +67,200 @@ export function Dashboard({
   });
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-800">
-          Conformity score
-        </p>
-        <p className="mt-2 text-5xl font-semibold tracking-tight text-[#17231f]">
-          {snapshot.score.toFixed(1)}
-        </p>
-        <p className="mt-2 text-sm text-[#52615b]">
-          {formatUsd(snapshot.totalValueUsdCents)} total · as of{" "}
-          {formatAsOf(snapshot.asOfAt)} · {snapshot.provenance.source} data
-        </p>
-        {snapshot.skippedRules.length > 0 ? (
-          <ul className="mt-3 space-y-1 text-sm text-amber-900">
-            {snapshot.skippedRules.map((rule) => (
-              <li key={rule.rule}>{rule.reason}</li>
-            ))}
-          </ul>
-        ) : null}
-        <RunConformityButton />
-        <RefreshFundamentalsButton demo={snapshot.provenance.source === "demo"} />
-      </section>
-
-      <section className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-        <h2 className="text-lg font-semibold text-[#17231f]">Bucket weights</h2>
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="text-[#65716c]">
-            <tr>
-              <th className="py-1">Bucket</th>
-              <th className="py-1">Weight</th>
-              <th className="py-1">Target</th>
-              <th className="py-1">Band</th>
-              <th className="py-1">Position</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snapshot.buckets.map((bucket) => (
-              <tr className="border-t border-emerald-900/10" key={bucket.bucket}>
-                <td className="py-2 capitalize text-[#17231f]">{bucketLabel(bucket.bucket)}</td>
-                <td className="py-2">{bucket.weightPct.toFixed(1)}%</td>
-                <td className="py-2">{bucket.targetPct.toFixed(1)}%</td>
-                <td className="py-2">
-                  {bucket.band[0].toFixed(1)}–{bucket.band[1].toFixed(1)}%
-                </td>
-                <td className="py-2">{bandPosition(bucket)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-        <h2 className="text-lg font-semibold text-[#17231f]">Violations</h2>
-        {ranked.length === 0 ? (
-          <p className="mt-2 text-sm text-[#52615b]">
-            Every evaluated rule is within its band or cap.
+    <div className="card-stack">
+      <section aria-labelledby="conformity-score-title" className="card score-card">
+        <div className="score-primary">
+          <h2 className="score-label" id="conformity-score-title">
+            Conformity score
+            <HelpTip label="Conformity score" topic="conformityScore" />
+          </h2>
+          <p className="score-number">{snapshot.score.toFixed(1)}</p>
+          <progress
+            aria-label="Conformity score out of 100"
+            className="score-progress"
+            max="100"
+            value={snapshot.score}
+          >
+            {snapshot.score}
+          </progress>
+          <p className="score-context">
+            {formatUsd(snapshot.totalValueUsdCents)} total · as of {formatAsOf(snapshot.asOfAt)} ·{" "}
+            {snapshot.provenance.source} data
           </p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {ranked.map((violation, index) => (
-              <li className="rounded-lg border border-emerald-900/10 p-3" key={`${violation.rule}-${index}`}>
-                <p className="text-sm font-medium text-[#17231f]">{violation.message}</p>
-                <p className="mt-1 text-xs text-[#65716c]">
-                  {violation.severity} · {violation.distancePp.toFixed(1)} pp ·{" "}
-                  {violation.pointsLost.toFixed(1)} points lost
-                  {violation.positions.length > 0
-                    ? ` · ${violation.positions.join(", ")}`
-                    : ""}
+          <p className="score-summary">
+            {conformitySummary(snapshot)}{" "}
+            <HelpTip label="Single-name cap" topic="singleNameCap" />
+          </p>
+        </div>
+        {snapshot.skippedRules.length > 0 ? (
+          <ul className="callout-list score-warning" aria-label="Checks not run">
+            {snapshot.skippedRules.map((rule) => (
+              <li className="callout callout-warning" key={rule.rule}>
+                <p className="callout-message">{skippedRuleMessage(rule.rule)}</p>
+                <p className="callout-detail">
+                  {skippedRuleLabel(rule.rule)}
+                  {rule.rule === "theme_cap" ? (
+                    <HelpTip label="Theme concentration check" topic="themeConcentration" />
+                  ) : null}
                 </p>
+                <p className="small-text">{rule.rule}</p>
               </li>
             ))}
           </ul>
+        ) : null}
+        <div className="score-actions">
+          <RunConformityButton />
+          <RefreshFundamentalsButton demo={snapshot.provenance.source === "demo"} />
+        </div>
+      </section>
+
+      <section aria-labelledby="bucket-weights-title" className="card">
+        <h2 className="section-heading" id="bucket-weights-title">
+          Bucket weights
+          <HelpTip label="Bucket" topic="bucket" />
+        </h2>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Bucket</th>
+                <th className="table-numeric" scope="col">
+                  Weight
+                </th>
+                <th className="table-numeric" scope="col">
+                  Target
+                </th>
+                <th className="table-numeric" scope="col">
+                  Band
+                </th>
+                <th className="table-numeric" scope="col">
+                  Headroom (pp)
+                  <HelpTip label="Headroom (pp)" topic="headroom" />
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {snapshot.buckets.map((bucket) => {
+                const [minPct, maxPct] = bucket.band;
+                const margin = Math.max((maxPct - minPct) * 0.2, 2);
+                const scaleMin = Math.max(0, minPct - margin);
+                const scaleMax = Math.min(100, maxPct + margin);
+                const scaleRange = Math.max(scaleMax - scaleMin, 0.01);
+                const scalePosition = (value: number) =>
+                  Math.max(0, Math.min(100, ((value - scaleMin) / scaleRange) * 100));
+                const bandStart = scalePosition(minPct);
+                const bandEnd = scalePosition(maxPct);
+                const marker = scalePosition(bucket.weightPct);
+                const colorClass = bucketClass(bucket.bucket);
+
+                return (
+                  <tr key={bucket.bucket}>
+                    <td data-label="Bucket">
+                      <BucketBadge bucket={bucket.bucket} />
+                    </td>
+                    <td className="table-numeric" data-label="Weight">
+                      <div className="bucket-cell">
+                        <span className="numeric">{bucket.weightPct.toFixed(1)}%</span>
+                        <div
+                          aria-label={`${bucket.weightPct.toFixed(1)}% current weight; band starts at ${minPct.toFixed(1)}% and ends at ${maxPct.toFixed(1)}%`}
+                          className="bucket-bar"
+                          role="img"
+                        >
+                          <span
+                            className={`bucket-bar-band ${colorClass}`}
+                            style={{
+                              left: `${bandStart}%`,
+                              width: `${bandEnd - bandStart}%`,
+                            }}
+                          />
+                          <span
+                            className={`bucket-bar-marker ${colorClass}`}
+                            style={{ left: `${marker}%` }}
+                          />
+                        </div>
+                        <div className="bucket-scale-labels" aria-hidden="true">
+                          <span>Min {minPct.toFixed(1)}%</span>
+                          <span>Max {maxPct.toFixed(1)}%</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="table-numeric numeric" data-label="Target">
+                      {bucket.targetPct.toFixed(1)}%
+                    </td>
+                    <td className="table-numeric numeric" data-label="Band">
+                      <span className="band-cell">
+                        {minPct.toFixed(1)}–{maxPct.toFixed(1)}%
+                      </span>
+                    </td>
+                    <td className="table-numeric numeric" data-label="Headroom (pp)">
+                      {bandPosition(bucket)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="violations-title" className="card">
+        <h2 className="section-heading" id="violations-title">
+          Violations
+        </h2>
+        {ranked.length === 0 ? (
+          <p className="empty-state">Every evaluated rule is within its band or cap</p>
+        ) : (
+          severityGroups.map(({ severity, label }) => {
+            const group = ranked.filter((violation) => violation.severity === severity);
+            if (group.length === 0) return null;
+            const calloutClass =
+              severity === "critical"
+                ? "callout-critical"
+                : severity === "warn"
+                  ? "callout-warning"
+                  : "callout-info";
+
+            return (
+              <div className="section-block" key={severity}>
+                <h3 className="section-heading">{label}</h3>
+                <ul className="callout-list">
+                  {group.map((violation, index) => (
+                    <li
+                      className={`callout ${calloutClass}`}
+                      key={`${violation.rule}-${index}`}
+                    >
+                      <p className="callout-message">{violationMessage(violation)}</p>
+                      <p className="callout-detail">
+                        {violation.severity} · {violation.distancePp.toFixed(1)} pp ·{" "}
+                        {violation.pointsLost.toFixed(1)} points lost
+                        {violation.positions.length > 0
+                          ? ` · ${violation.positions.join(", ")}`
+                          : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
         )}
       </section>
 
-      <section className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-        <h2 className="text-lg font-semibold text-[#17231f]">Holdings</h2>
-        <p className="mt-2 text-sm text-[#52615b]">
+      <section aria-labelledby="dashboard-holdings-title" className="card">
+        <h2 className="section-heading" id="dashboard-holdings-title">
+          Holdings
+        </h2>
+        <p className="page-intro">
           {reviewCount === 0
-            ? "No holdings are waiting for a bucket decision."
-            : `${reviewCount} ${reviewCount === 1 ? "holding is" : "holdings are"} waiting for a bucket decision.`}
+            ? "No holdings are waiting for a bucket decision"
+            : `${reviewCount} ${reviewCount === 1 ? "holding is" : "holdings are"} waiting for a bucket decision`}
         </p>
-        <a className="mt-3 inline-block text-sm font-semibold text-emerald-800 underline" href="/review">
+        <Link className="button button-secondary section-block" href="/review">
           Holdings
           {reviewCount > 0 ? (
-            <span className="ml-2 rounded-full bg-emerald-800 px-2 py-0.5 text-xs font-semibold text-white">
-              {reviewCount}
-            </span>
+            <span className="bucket-badge bucket-fits-preference">{reviewCount}</span>
           ) : null}
-        </a>
+        </Link>
       </section>
     </div>
   );

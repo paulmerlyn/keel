@@ -3,6 +3,9 @@
 import { useState } from "react";
 import type { HoldingRow } from "@/domain/conformity/holdings";
 import type { EvalInspection } from "@/domain/conformity/eval-inspection";
+import { BucketBadge, bucketLabel } from "../bucket-badge";
+import { HelpTip } from "../help-tip";
+import { withoutTrailingPeriod } from "../ui-copy";
 
 export interface QueueItem {
   reviewId: string;
@@ -24,25 +27,40 @@ export interface QueueItem {
 function reviewReasonText(reason: string): string {
   switch (reason) {
     case "data_gap":
-      return "Review forced: a fundamentals fact is missing, so AI-1 could not decide.";
+      return "A required fundamentals fact is missing, so AI-1 could not make a reliable bucket decision";
     case "stale_data":
-      return "Review forced: the fundamentals or share price are older than their freshness budget.";
+      return "The fundamentals or share price are older than Keel's freshness limit";
     case "pe_near_ceiling":
-      return "Review forced: the trailing P/E is close to the configured ceiling.";
+      return "The trailing P/E is close to the configured ceiling, so this holding needs a closer look";
     case "negative_earnings":
-      return "Review forced: earnings are negative, so a valuation multiple is not meaningful.";
+      return "Earnings are negative, so a valuation multiple cannot give a reliable comparison";
     case "foreign_filer":
-      return "Review forced: this is a foreign filer, so the filing evidence is partial.";
+      return "This company files outside the U.S., and the available filing evidence is partial";
     case "low_confidence":
-      return "Review forced: AI-1 confidence is below the auto-accept threshold.";
+      return "AI-1's confidence is below the level Keel accepts automatically";
     case "invalid_ai_output":
-      return "Review forced: AI-1 output was rejected and could not be used.";
+      return "AI-1's response did not pass validation, so Keel did not use it";
     case "ai_unavailable":
-      return "Review forced: the local model was unavailable.";
+      return "The local AI model is unavailable, so this holding needs your judgment";
     case "model_requested_review":
-      return "Review forced: AI-1 asked for a human decision.";
+      return "AI-1 asked for your judgment on this holding";
     default:
-      return "Review forced: no deterministic rule applies to this holding.";
+      return "No reliable classification is available, so this holding needs your judgment";
+  }
+}
+
+function methodLabel(method: string): string {
+  switch (method) {
+    case "user_override":
+      return "User override";
+    case "deterministic_rule":
+      return "Deterministic rule";
+    case "registry_hint":
+      return "Registry hint";
+    case "ai":
+      return "AI-1 classification";
+    default:
+      return "Not classified";
   }
 }
 
@@ -61,16 +79,16 @@ export interface ReviewProgress {
  * reporting a manual-label count that reads like unfinished work.
  */
 function progressSummary(progress: ReviewProgress): string {
-  if (progress.total === 0) return "No holdings are stored yet.";
+  if (progress.total === 0) return "No holdings are stored yet";
   const parts = [
     `${progress.manualLabels} by you`,
     `${progress.deterministic} by rule`,
     ...(progress.registryHints > 0 ? [`${progress.registryHints} by registry hint`] : []),
   ].join(", ");
   if (progress.unclassified === 0) {
-    return `All ${progress.total} holdings are classified: ${parts}.`;
+    return `All ${progress.total} holdings are classified: ${parts}`;
   }
-  return `${progress.unclassified} of ${progress.total} holdings still need a bucket. ${parts}.`;
+  return `${progress.unclassified} of ${progress.total} holdings still need a bucket. ${parts}`;
 }
 
 const BUCKETS = [
@@ -125,7 +143,7 @@ export function ReviewClient({
       });
       const body = await response.json();
       if (!response.ok) {
-        setMessage(body?.error?.message ?? "The override could not be saved.");
+        setMessage(body?.error?.message ?? "The override could not be saved");
         return;
       }
       // The saved card leaves the list immediately, and the holdings row
@@ -156,169 +174,214 @@ export function ReviewClient({
 
   return (
     <>
-      <p className="mt-6 text-sm font-medium text-[#17231f]">
+      <p className="status-text">
         {progressSummary(progress)}{" "}
-        <span className="font-normal text-[#52615b]">
-          {progress.classifiedWeightPct.toFixed(0)}% of portfolio weight classified.
+        <span className="muted">
+          {progress.classifiedWeightPct.toFixed(0)}% of portfolio weight classified
         </span>
       </p>
 
       {message ? (
-        <p className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert">
-          {message}
+        <p className="alert alert-danger section-block" role="alert">
+          {withoutTrailingPeriod(message)}
         </p>
       ) : null}
 
-      <h2 className="mt-10 text-xl font-semibold text-[#17231f]">Needs your decision</h2>
-      {queue.length === 0 ? (
-        <p className="mt-3 text-sm text-[#52615b]">Nothing is waiting for a decision.</p>
-      ) : (
-        <ul className="mt-4 space-y-4">
-          {queue.map((item) => (
-            <li className="rounded-2xl border border-emerald-900/10 bg-white p-5" key={item.reviewId}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-lg font-semibold text-[#17231f]">{item.ticker}</p>
-                <p className="text-sm text-[#52615b]">
-                  {formatUsd(item.valueUsdCents)} · {item.weightPct.toFixed(1)}% of portfolio
-                </p>
-              </div>
-              <p className="mt-1 text-sm text-[#52615b]">{item.investmentName}</p>
-
-              <p className="mt-2 text-sm text-amber-900">{reviewReasonText(item.reason)}</p>
-
-              {item.aiSuggestion ? (
-                <div className="mt-3 rounded-lg border border-emerald-900/10 bg-emerald-50/50 p-3">
-                  <p className="text-sm font-medium text-[#17231f]">
-                    AI-1 suggests: {item.aiSuggestion.replace(/_/g, " ")}
-                    {item.confidence !== null && item.confidence !== undefined
-                      ? ` · confidence ${item.confidence.toFixed(2)}`
-                      : ""}
+      <section aria-labelledby="needs-decision-title" className="section-block">
+        <h2 className="section-heading" id="needs-decision-title">
+          Needs your decision
+        </h2>
+        {queue.length === 0 ? (
+          <p className="empty-state">Nothing is waiting for a decision</p>
+        ) : (
+          <ul className="holding-list">
+            {queue.map((item) => (
+              <li className="card" key={item.reviewId}>
+                <div className="holding-header">
+                  <div className="holding-identity">
+                    <span className="holding-ticker">{item.ticker}</span>
+                    <span className="holding-name">{item.investmentName}</span>
+                    <BucketBadge bucket={item.currentBucket} />
+                  </div>
+                  <p className="holding-values">
+                    <span>{formatUsd(item.valueUsdCents)}</span>
+                    <span>{item.weightPct.toFixed(1)}% of portfolio</span>
                   </p>
-                  {item.evidence && item.evidence.length > 0 ? (
-                    <ul className="mt-2 space-y-1 text-xs text-[#52615b]">
-                      {item.evidence.map((entry, index) => (
-                        <li key={`evidence-${index}`}>
-                          {entry.claim}
-                          <span className="text-[#65716c]"> ({entry.source})</span>
-                        </li>
-                      ))}
-                    </ul>
+                </div>
+                <div className="alert section-block">
+                  <p className="callout-message">{reviewReasonText(item.reason)}</p>
+                  {item.reason === "data_gap" || item.reason === "foreign_filer" ? (
+                    <p className="callout-detail">
+                      Data gap or foreign filer{" "}
+                      <HelpTip label="Data gap or foreign filer" topic="dataGap" />
+                    </p>
                   ) : null}
-                  {item.counterEvidence && item.counterEvidence.length > 0 ? (
-                    <div className="mt-2">
-                      <p className="text-xs font-medium text-[#52615b]">Counter-evidence</p>
-                      <ul className="mt-1 space-y-1 text-xs text-[#52615b]">
-                        {item.counterEvidence.map((entry, index) => (
-                          <li key={`counter-${index}`}>
+                </div>
+
+                {item.aiSuggestion ? (
+                  <div className="ai-evidence">
+                    <p className="callout-message">
+                      AI-1 suggests: {bucketLabel(item.aiSuggestion)}
+                      {item.confidence !== null && item.confidence !== undefined
+                        ? ` · confidence ${item.confidence.toFixed(2)}`
+                        : ""}
+                    </p>
+                    {item.evidence && item.evidence.length > 0 ? (
+                      <ul className="callout-list small-text">
+                        {item.evidence.map((entry, index) => (
+                          <li key={`evidence-${index}`}>
                             {entry.claim}
-                            <span className="text-[#65716c]"> ({entry.source})</span>
+                            <span className="small-text"> ({entry.source})</span>
                           </li>
                         ))}
                       </ul>
-                    </div>
-                  ) : null}
+                    ) : null}
+                    {item.counterEvidence && item.counterEvidence.length > 0 ? (
+                      <div className="section-block">
+                        <p className="small-text">Counter-evidence</p>
+                        <ul className="callout-list small-text">
+                          {item.counterEvidence.map((entry, index) => (
+                            <li key={`counter-${index}`}>
+                              {entry.claim}
+                              <span className="small-text"> ({entry.source})</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <input
+                  aria-label={`Reason for ${item.ticker} bucket decision (optional)`}
+                  className="form-control section-block"
+                  onChange={(event) =>
+                    setReasons((current) => ({ ...current, [item.ticker]: event.target.value }))
+                  }
+                  placeholder="Reason (optional)"
+                  value={reasons[item.ticker] ?? ""}
+                />
+
+                <div
+                  aria-label={`Choose a bucket for ${item.ticker}`}
+                  className="segment-control"
+                  role="group"
+                >
+                  {BUCKETS.map((bucket) => (
+                    <button
+                      aria-pressed={item.currentBucket === bucket.value}
+                      className="segment-button"
+                      disabled={busyTicker !== null}
+                      key={bucket.value}
+                      onClick={() => void label(item.ticker, bucket.value)}
+                      type="button"
+                    >
+                      {bucket.label}
+                    </button>
+                  ))}
                 </div>
-              ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-              <input
-                className="mt-3 w-full rounded-lg border border-emerald-900/20 px-2 py-1 text-sm"
-                onChange={(event) =>
-                  setReasons((current) => ({ ...current, [item.ticker]: event.target.value }))
-                }
-                placeholder="Reason (optional)"
-                value={reasons[item.ticker] ?? ""}
-              />
+      <section aria-labelledby="all-holdings-title" className="section-block">
+        <div className="section-heading-row">
+          <h2 className="section-heading" id="all-holdings-title">
+            All holdings
+          </h2>
+          <div className="field-row">
+            <input
+              aria-label="Search ticker or name"
+              className="form-control"
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search ticker or name"
+              value={search}
+            />
+            <select
+              aria-label="Filter by bucket"
+              className="form-control"
+              onChange={(event) => setBucketFilter(event.target.value)}
+              value={bucketFilter}
+            >
+              <option value="all">All buckets</option>
+              {BUCKETS.map((bucket) => (
+                <option key={bucket.value} value={bucket.value}>
+                  {bucket.label}
+                </option>
+              ))}
+              <option value="unclassified">Unclassified</option>
+            </select>
+          </div>
+        </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {BUCKETS.map((bucket) => (
-                  <button
-                    className="rounded-lg border border-emerald-900/20 px-3 py-1 text-sm font-medium text-[#17231f] hover:bg-emerald-50 disabled:opacity-50"
-                    disabled={busyTicker !== null}
-                    key={bucket.value}
-                    onClick={() => void label(item.ticker, bucket.value)}
-                    type="button"
-                  >
-                    {bucket.label}
-                  </button>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h2 className="mt-12 text-xl font-semibold text-[#17231f]">All holdings</h2>
-
-      <div className="mt-4 flex flex-wrap gap-3">
-        <input
-          className="rounded-lg border border-emerald-900/20 px-3 py-1 text-sm"
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search ticker or name"
-          value={search}
-        />
-        <select
-          className="rounded-lg border border-emerald-900/20 px-3 py-1 text-sm"
-          onChange={(event) => setBucketFilter(event.target.value)}
-          value={bucketFilter}
-        >
-          <option value="all">All buckets</option>
-          {BUCKETS.map((bucket) => (
-            <option key={bucket.value} value={bucket.value}>
-              {bucket.label}
-            </option>
-          ))}
-          <option value="unclassified">Unclassified</option>
-        </select>
-      </div>
-
-      {visibleHoldings.length === 0 ? (
-        <p className="mt-4 text-sm text-[#52615b]">No holdings match this filter.</p>
-      ) : (
-        <ul className="mt-4 space-y-3">
-          {visibleHoldings.map((row) => (
-            <li className="rounded-2xl border border-emerald-900/10 bg-white p-4" key={row.ticker}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-base font-semibold text-[#17231f]">{row.ticker}</p>
-                <p className="text-sm text-[#52615b]">
-                  {formatUsd(row.valueUsdCents)} · {row.weightPct.toFixed(1)}% of portfolio
+        {visibleHoldings.length === 0 ? (
+          <p className="empty-state">No holdings match this filter</p>
+        ) : (
+          <ul className="holding-list">
+            {visibleHoldings.map((row) => (
+              <li className="holding-card" key={row.ticker}>
+                <div className="holding-identity">
+                  <span className="holding-ticker">{row.ticker}</span>
+                  <span className="holding-name">{row.investmentName}</span>
+                  <BucketBadge bucket={row.bucket} />
+                  <span className="holding-method">
+                    <span>{methodLabel(row.method)}</span>
+                    {row.method === "user_override" ? (
+                      <HelpTip label="User override" topic="userOverride" />
+                    ) : null}
+                    {row.method === "deterministic_rule" ? (
+                      <HelpTip label="Deterministic rule" topic="deterministicRule" />
+                    ) : null}
+                    <span className="method-id">({row.method})</span>
+                    <span className="fundamentals-status"> · {row.fundamentalsStatus}</span>
+                  </span>
+                </div>
+                <p className="holding-values">
+                  <span>{formatUsd(row.valueUsdCents)}</span>
+                  <span>{row.weightPct.toFixed(1)}%</span>
                 </p>
-              </div>
-              <p className="mt-1 text-sm text-[#52615b]">{row.investmentName}</p>
-              <p className="mt-2 text-sm text-[#17231f]">
-                {row.bucket.replace(/_/g, " ")} · {row.method.replace(/_/g, " ")}
-              </p>
-              <p className="mt-1 text-xs text-[#65716c]">{row.fundamentalsStatus}</p>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {BUCKETS.map((bucket) => (
-                  <button
-                    className="rounded-lg border border-emerald-900/20 px-2 py-1 text-xs font-medium text-[#17231f] hover:bg-emerald-50 disabled:opacity-50"
-                    disabled={busyTicker !== null || row.bucket === bucket.value}
-                    key={bucket.value}
-                    onClick={() => void label(row.ticker, bucket.value)}
-                    type="button"
-                  >
-                    {bucket.label}
-                  </button>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                <div
+                  aria-label={`Change bucket for ${row.ticker}`}
+                  className="segment-control"
+                  role="group"
+                >
+                  {BUCKETS.map((bucket) => (
+                    <button
+                      aria-pressed={row.bucket === bucket.value}
+                      className="segment-button"
+                      disabled={busyTicker !== null || row.bucket === bucket.value}
+                      key={bucket.value}
+                      onClick={() => void label(row.ticker, bucket.value)}
+                      type="button"
+                    >
+                      {bucket.label}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {initialInspection && initialInspection.entries.length > 0 ? (
-        <>
-          <h2 className="mt-12 text-xl font-semibold text-[#17231f]">AI-1 inspection</h2>
-          <p className="mt-2 text-sm text-[#52615b]">
+        <section aria-labelledby="ai1-inspection-title" className="section-block">
+          <h2 className="section-heading" id="ai1-inspection-title">
+            AI-1 inspection
+          </h2>
+          <p className="page-intro">
             From the most recent local eval ({initialInspection.generatedAt.slice(0, 10)}, model{" "}
             {initialInspection.model}). Your label is ground truth; a disagreement is inspection
             material, not an instruction to change it.
           </p>
 
-          <div className="mt-4">
+          <div className="section-block">
             <select
-              className="rounded-lg border border-emerald-900/20 px-3 py-1 text-sm"
+              aria-label="Filter AI-1 inspection outcomes"
+              className="form-control"
               onChange={(event) => setInspectionFilter(event.target.value)}
               value={inspectionFilter}
             >
@@ -329,19 +392,16 @@ export function ReviewClient({
             </select>
           </div>
 
-          <ul className="mt-4 space-y-3">
+          <ul className="holding-list">
             {initialInspection.entries
               .filter(
                 (entry) => inspectionFilter === "all" || entry.outcome === inspectionFilter,
               )
               .map((entry) => (
-                <li
-                  className="rounded-2xl border border-emerald-900/10 bg-white p-4"
-                  key={`${entry.ticker}-${entry.outcome}`}
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-base font-semibold text-[#17231f]">{entry.ticker}</p>
-                    <p className="text-xs font-medium uppercase tracking-wide text-[#65716c]">
+                <li className="card" key={`${entry.ticker}-${entry.outcome}`}>
+                  <div className="section-heading-row">
+                    <p className="holding-ticker">{entry.ticker}</p>
+                    <p className="small-text">
                       {entry.outcome === "rejected"
                         ? "Rejected output"
                         : entry.outcome === "abstained"
@@ -349,46 +409,44 @@ export function ReviewClient({
                           : "Wrong bucket"}
                     </p>
                   </div>
-                  <p className="mt-2 text-sm text-[#17231f]">
-                    Your label: {entry.paulLabel.replace(/_/g, " ")}
-                  </p>
-                  <p className="mt-1 text-sm text-[#52615b]">
-                    AI-1: {entry.aiBucket ? entry.aiBucket.replace(/_/g, " ") : "none"}
+                  <p className="status-text">Your label: {bucketLabel(entry.paulLabel)}</p>
+                  <p className="status-text">
+                    AI-1: {entry.aiBucket ? bucketLabel(entry.aiBucket) : "none"}
                     {entry.confidence !== null ? ` · confidence ${entry.confidence.toFixed(2)}` : ""}
                   </p>
                   {entry.outcome === "rejected" ? (
-                    <p className="mt-2 text-sm text-amber-900">
+                    <p className="alert section-block">
                       Rejected, not a classification. Offending numbers:{" "}
                       {entry.offendingTokens.join(", ") || "none"}
                     </p>
                   ) : null}
                   {entry.offendingTexts.length > 0 ? (
-                    <ul className="mt-2 space-y-1 text-xs text-[#52615b]">
+                    <ul className="callout-list small-text">
                       {entry.offendingTexts.map((text, index) => (
                         <li key={`offending-${index}`}>{text}</li>
                       ))}
                     </ul>
                   ) : null}
                   {entry.suppliedFacts.length > 0 ? (
-                    <div className="mt-2">
-                      <p className="text-xs font-medium text-[#52615b]">Supplied facts</p>
-                      <ul className="mt-1 space-y-1 text-xs text-[#65716c]">
+                    <div className="section-block">
+                      <p className="small-text">Supplied facts</p>
+                      <ul className="callout-list small-text">
                         {entry.suppliedFacts.map((fact) => (
                           <li key={fact.factId}>
-                            {fact.factId}: {fact.value === null ? "data gap" : fact.value}{" "}
-                            {fact.unit}
+                            <span className="small-text">{fact.factId}: </span>
+                            {fact.value === null ? "data gap" : fact.value} {fact.unit}
                           </li>
                         ))}
                       </ul>
                     </div>
                   ) : null}
                   {entry.reason ? (
-                    <p className="mt-2 text-xs text-[#65716c]">{entry.reason}</p>
+                    <p className="small-text section-block">{entry.reason}</p>
                   ) : null}
                 </li>
               ))}
           </ul>
-        </>
+        </section>
       ) : null}
     </>
   );

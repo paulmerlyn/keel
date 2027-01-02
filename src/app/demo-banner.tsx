@@ -8,7 +8,7 @@ export function DemoBanner({ dataSource }: { dataSource: DataSource }) {
   return (
     <div
       aria-label="Demo data notice"
-      className="border-b border-amber-300 bg-amber-100 px-5 py-3 text-center text-sm font-semibold tracking-wide text-amber-950"
+      className="banner-demo"
       role="status"
     >
       Demo data

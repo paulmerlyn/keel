@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { withoutTrailingPeriod } from "../ui-copy";
 
 interface PreviewAccount {
   accountRef: string;
@@ -77,7 +78,7 @@ export default function ImportPage() {
       const response = await fetch("/api/v1/imports", { method: "POST", body: form });
       const body = await response.json();
       if (!response.ok) {
-        setError(body?.error?.message ?? "The preview could not be created.");
+        setError(body?.error?.message ?? "The preview could not be created");
         setPreview(null);
         return;
       }
@@ -92,7 +93,7 @@ export default function ImportPage() {
       }
       setLabels(initial);
     } catch {
-      setError("The preview request failed.");
+      setError("The preview request failed");
     } finally {
       setBusy(false);
     }
@@ -117,35 +118,35 @@ export default function ImportPage() {
       });
       const body = await response.json();
       if (!response.ok) {
-        setError(body?.error?.message ?? "The import could not be committed.");
+        setError(body?.error?.message ?? "The import could not be committed");
         return;
       }
       setResult(body as CommitResult);
     } catch {
-      setError("The commit request failed.");
+      setError("The commit request failed");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <main className="min-h-screen bg-[#f6f7f4] px-6 py-12">
-      <section className="mx-auto max-w-3xl">
-        <h1 className="text-3xl font-semibold tracking-tight text-[#17231f]">Import positions</h1>
-        <p className="mt-3 text-[#52615b]">
-          Choose a brokerage positions CSV, review the preview, confirm the as-of date and account
-          labels, then commit.
-        </p>
+    <section className="page-content">
+      <h1 className="page-heading">Import positions</h1>
+      <p className="page-intro">
+        Choose a brokerage positions CSV, review the preview, confirm the as-of date and account
+        labels,         then commit
+      </p>
 
-        <div className="mt-8 rounded-2xl border border-emerald-900/10 bg-white p-6">
+        <div className="card section-block">
           <input
+            aria-label="Choose positions CSV file"
             accept=".csv,text/csv"
-            className="block w-full text-sm"
+            className="form-control"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             type="file"
           />
           <button
-            className="mt-4 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="button button-primary section-block"
             disabled={!file || busy}
             onClick={handlePreview}
             type="button"
@@ -155,58 +156,58 @@ export default function ImportPage() {
         </div>
 
         {error ? (
-          <p className="mt-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert">
-            {error}
+          <p className="alert alert-danger section-block" role="alert">
+            {withoutTrailingPeriod(error)}
           </p>
         ) : null}
 
         {preview ? (
-          <div className="mt-8 space-y-6">
-            <div className="rounded-2xl border border-emerald-900/10 bg-white p-6">
-              <h2 className="text-lg font-semibold text-[#17231f]">Import preview</h2>
-              <p className="mt-1 text-xs text-[#65716c]">Preview ID: {preview.importId}</p>
-              <p className="mt-1 text-sm text-[#52615b]">
+          <div className="card section-block">
+              <h2 className="section-heading">Import preview</h2>
+              <p className="small-text">Preview ID: {preview.importId}</p>
+              <p className="small-text">
                 Provenance: {preview.provenance.source} / {preview.provenance.datasetId} v
                 {preview.provenance.datasetVersion}
               </p>
-              <p className="mt-2 text-sm text-[#17231f]">
+              <p className="status-text numeric">
                 {preview.positionCount} positions · {formatUsd(preview.totalValueUsdCents)} total
               </p>
 
-              <label className="mt-4 block text-sm font-medium text-[#17231f]" htmlFor="as-of">
+              <label className="field-label section-block" htmlFor="as-of">
                 As-of date
               </label>
               <input
-                className="mt-1 rounded-lg border border-emerald-900/20 px-3 py-2 text-sm"
+                className="form-control"
                 id="as-of"
                 onChange={(event) => setAsOf(event.target.value)}
                 type="date"
                 value={asOf}
               />
               {preview.asOfGuess && !preview.asOf ? (
-                <p className="mt-1 text-xs text-amber-800">
+                <p className="alert small-text">
                   No as-of date in the file. The date above is a labeled guess from the file date;
                   confirm or change it.
                 </p>
               ) : null}
 
-              <h3 className="mt-6 text-sm font-semibold text-[#17231f]">Accounts</h3>
-              <ul className="mt-2 space-y-3">
+              <h3 className="section-heading section-block">Accounts</h3>
+              <ul className="holding-list">
                 {preview.accounts.map((account) => (
-                  <li className="rounded-lg border border-emerald-900/10 p-3" key={account.accountRef}>
-                    <p className="text-sm font-medium text-[#17231f]">
+                  <li className="card" key={account.accountRef}>
+                    <p className="callout-message numeric">
                       Account {account.maskedAccountNumber} — {account.positionCount} positions,{" "}
                       {formatUsd(account.totalValueUsdCents)}
                     </p>
                     {account.topSymbols.length > 0 ? (
-                      <p className="mt-1 text-xs text-[#65716c]">
+                      <p className="small-text section-block">
                         Top holdings: {account.topSymbols.join(", ")}
                       </p>
                     ) : null}
                     {account.needsMapping ? (
-                      <div className="mt-2 flex gap-2">
+                      <div className="form-grid">
                         <input
-                          className="rounded-lg border border-emerald-900/20 px-2 py-1 text-sm"
+                          aria-label={`Account ${account.maskedAccountNumber} label`}
+                          className="form-control"
                           onChange={(event) =>
                             setLabels((current) => ({
                               ...current,
@@ -220,7 +221,8 @@ export default function ImportPage() {
                           value={labels[account.accountRef]?.label ?? ""}
                         />
                         <select
-                          className="rounded-lg border border-emerald-900/20 px-2 py-1 text-sm"
+                          aria-label={`Account ${account.maskedAccountNumber} type`}
+                          className="form-control"
                           onChange={(event) =>
                             setLabels((current) => ({
                               ...current,
@@ -241,7 +243,7 @@ export default function ImportPage() {
                         </select>
                       </div>
                     ) : (
-                      <p className="mt-1 text-sm text-[#17231f]">
+                      <p className="status-text">
                         {account.label} ({account.accountType})
                       </p>
                     )}
@@ -249,8 +251,8 @@ export default function ImportPage() {
                 ))}
               </ul>
 
-              <h3 className="mt-6 text-sm font-semibold text-[#17231f]">Diff</h3>
-              <p className="mt-1 text-sm text-[#52615b]">
+              <h3 className="section-heading section-block">Diff</h3>
+              <p className="page-intro">
                 New: {preview.diff.new.join(", ") || "none"} · Changed:{" "}
                 {preview.diff.changed.join(", ") || "none"} · Closed:{" "}
                 {preview.diff.closed.join(", ") || "none"} · Unchanged: {preview.diff.unchangedCount}
@@ -258,12 +260,12 @@ export default function ImportPage() {
 
               {preview.warnings.length > 0 ? (
                 <>
-                  <h3 className="mt-6 text-sm font-semibold text-[#17231f]">Warnings</h3>
-                  <ul className="mt-2 space-y-1 text-sm text-amber-900">
+                  <h3 className="section-heading section-block">Warnings</h3>
+                  <ul className="callout-list">
                     {preview.warnings.map((warning, index) => (
-                      <li key={`${warning.code}-${index}`}>
+                      <li className="callout callout-warning" key={`${warning.code}-${index}`}>
                         {warning.row ? `Row ${warning.row}: ` : ""}
-                        {warning.message}
+                        {withoutTrailingPeriod(warning.message)}
                       </li>
                     ))}
                   </ul>
@@ -271,29 +273,27 @@ export default function ImportPage() {
               ) : null}
 
               <button
-                className="mt-6 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="button button-primary section-block"
                 disabled={busy || !asOf}
                 onClick={handleCommit}
                 type="button"
               >
                 Commit import
               </button>
-            </div>
           </div>
         ) : null}
 
         {result ? (
-          <div className="mt-8 rounded-2xl border border-emerald-300 bg-emerald-50 p-6">
-            <h2 className="text-lg font-semibold text-[#17231f]">Import committed</h2>
-            <p className="mt-2 text-sm text-[#52615b]">
-              {result.positionsStored} positions stored as of {result.asOf}.
+          <div className="card alert-success section-block">
+            <h2 className="section-heading">Import committed</h2>
+            <p className="status-text numeric">
+              {result.positionsStored} positions stored as of {result.asOf}
             </p>
-            <p className="mt-1 text-xs text-[#65716c]">
+            <p className="small-text">
               Import ID: {result.importId} · Audit ID: {result.auditId}
             </p>
           </div>
         ) : null}
-      </section>
-    </main>
+    </section>
   );
 }
