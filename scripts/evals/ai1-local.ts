@@ -84,6 +84,11 @@ export interface LocalEvalOptions {
   root?: string;
   fetchImpl?: typeof fetch;
   now?: string;
+  /**
+   * Called once per holding so a long run can show progress. Sequential calls
+   * only: this is visibility, not parallelism.
+   */
+  onProgress?: (progress: { done: number; total: number; ticker: string }) => void;
 }
 
 export async function runLocalAi1Evaluation(
@@ -114,7 +119,10 @@ export async function runLocalAi1Evaluation(
       skipped: [],
     };
 
+    let position = 0;
     for (const [ticker, override] of overrides) {
+      position += 1;
+      options.onProgress?.({ done: position, total: overrides.size, ticker });
       const record = readCachedFundamentals(database, ticker);
       if (!record) {
         report.skipped.push({ ticker, why: "no cached fundamentals" });

@@ -120,7 +120,7 @@ describe("local eval inspection", () => {
     tempDirectories.push(root);
     await writeReport(root, "ai1-local-2027-01-15.json", {
       generatedAt: "2027-01-15T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       datasetId: "local-portfolio",
       disagreements: [
         {
@@ -163,7 +163,7 @@ describe("local eval inspection", () => {
     tempDirectories.push(root);
     await writeReport(root, "ai1-local-2027-01-15.json", {
       generatedAt: "2027-01-15T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       datasetId: "demo-portfolio",
       disagreements: [],
       rejections: [],
@@ -181,7 +181,7 @@ describe("local eval inspection", () => {
     tempDirectories.push(root);
     await writeReport(root, "ai1-local-2027-01-15.json", {
       generatedAt: "2027-01-15T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       datasetId: "local-portfolio",
       disagreements: [],
       rejections: [],
@@ -199,7 +199,7 @@ describe("local eval inspection", () => {
     tempDirectories.push(root);
     await writeReport(root, "ai1-local-2027-01-15.json", {
       generatedAt: "2027-01-15T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       datasetId: "other-portfolio",
       disagreements: [
         { ticker: "DEMO", paulLabel: "fits_preference", aiBucket: "cash", confidence: 0.5, reason: null },
@@ -216,7 +216,7 @@ describe("local eval inspection", () => {
     // Older report, written before dataset IDs were recorded.
     await writeReport(root, "ai1-local-2027-01-01.json", {
       generatedAt: "2027-01-01T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       disagreements: [
         { ticker: "OLD", paulLabel: "fits_preference", aiBucket: "cash", confidence: 0.5, reason: null },
       ],
@@ -224,7 +224,7 @@ describe("local eval inspection", () => {
     });
     await writeReport(root, "ai1-local-2027-01-15.json", {
       generatedAt: "2027-01-15T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       datasetId: "local-portfolio",
       disagreements: [
         { ticker: "NEW", paulLabel: "fits_preference", aiBucket: "cash", confidence: 0.5, reason: null },
@@ -241,7 +241,7 @@ describe("local eval inspection", () => {
     tempDirectories.push(root);
     await writeReport(root, "ai1-local-2027-01-01.json", {
       generatedAt: "2027-01-01T00:00:00.000Z",
-      model: "qwen3.5:9b",
+      model: "gemma4:12b",
       disagreements: [
         { ticker: "OLD", paulLabel: "fits_preference", aiBucket: "cash", confidence: 0.5, reason: null },
       ],

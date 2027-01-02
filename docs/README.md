@@ -87,33 +87,35 @@ An “invariant” is a rule no setting can switch off.
 All items must pass before Phase 1 code begins.
 
 - [x] Name, hardware, languages, and database confirmed (Keel; MacBook Pro,
-  M1 Max, 32 GB; TypeScript product and Python laboratory; SQLite file).
+      M1 Max, 32 GB; TypeScript product and Python laboratory; SQLite file).
 - [x] TRD v2.0 reviewed by Paul on December 28, 2026.
 - [x] Bucket bands and caps: Balanced preset adopted as profile v1 (A1).
 - [x] Phase 0 documents drafted and reviewed by Paul (December 29, 2026).
 - [x] OpenAPI contract frozen for the Phase 1 endpoints; error shape agreed
-  (December 29, 2026). Later-phase endpoints remain planning stubs.
+      (December 29, 2026). Later-phase endpoints remain planning stubs.
 - [x] Data dictionary covers Phase 1 tables.
 - [x] A sample Vanguard CSV export has been inspected so the importer
-  matches the real file format (December 29, 2026; structure recorded in
-  the data dictionary, section 2.6).
+      matches the real file format (December 29, 2026; structure recorded in
+      the data dictionary, section 2.6).
 - [x] AI-1 and AI-2 contracts defined.
 - [x] AI-1/AI-2 evaluation labels defined (December 29, 2026; synthetic
-  datasets in `evals/`).
-- [x] Candidate models evaluated and winners configured (A4, December 30, 2026: fast `qwen3.5:9b`, primary `gemma4:31b`; embedder deferred to Phase 2 retrieval evaluation).
+      datasets in `evals/`).
+- [x] Candidate models evaluated and winners configured (A4, December 30, 2026:
+      fast `qwen3.5:9b`, primary `gemma4:31b`; revised January 1, 2027: fast
+      `gemma4:12b`; embedder deferred to Phase 2 retrieval evaluation).
 - [x] Parameter registry reviewed by Paul; initial values chosen, including
-  `sized_with_funding` action cards (A2, revised), bucket-specific watchlist
-  lanes (A3, revised), and the 5% single-name cap.
+      `sized_with_funding` action cards (A2, revised), bucket-specific watchlist
+      lanes (A3, revised), and the 5% single-name cap.
 - [x] Architecture decision records seeded.
 - [x] Repository skeleton created (TypeScript first; the Python worker is
-  reserved for Phase 2). Reviewed December 30, 2026: Node 26, Next.js shell,
-  frozen health endpoint, fail-closed environment check, demo banner, and
-  model-free eval dry-run runner; lint, typecheck, tests, build, and eval
-  dry-run passed.
+      reserved for Phase 2). Reviewed December 30, 2026: Node 26, Next.js shell,
+      frozen health endpoint, fail-closed environment check, demo banner, and
+      model-free eval dry-run runner; lint, typecheck, tests, build, and eval
+      dry-run passed.
 - [x] Privacy guardrails implemented and tested before any real import
-  (reviewed December 30, 2026): provenance tags, dummy fixture,
-  `.gitignore` and pre-commit checks, build-time gate and artifact scan,
-  runtime startup assertion.
+      (reviewed December 30, 2026): provenance tags, dummy fixture,
+      `.gitignore` and pre-commit checks, build-time gate and artifact scan,
+      runtime startup assertion.
 
 ## Keeping documents current
 

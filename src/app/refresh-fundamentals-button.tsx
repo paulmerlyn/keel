@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface RefreshOutcome {
   ticker: string;
@@ -22,14 +22,28 @@ interface RefreshResult {
  * Refresh SEC fundamentals for holdings that need them. In demo mode the
  * button explains that the demo uses synthetic fundamentals and never calls
  * SEC, rather than pretending to fetch.
+ *
+ * A refresh can run for minutes. The endpoint returns one summary when it
+ * finishes, so this shows an indeterminate indicator plus an elapsed count
+ * rather than a per-holding counter: claiming "12 of 40" would need a
+ * streaming response and a contract change, and an honest elapsed time is
+ * enough to show the work is moving.
  */
 export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [result, setResult] = useState<RefreshResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => setElapsedSeconds((seconds) => seconds + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
+
   async function refresh() {
     setBusy(true);
+    setElapsedSeconds(0);
     setError(null);
     setResult(null);
     try {
@@ -65,6 +79,12 @@ export function RefreshFundamentalsButton({ demo }: { demo: boolean }) {
       >
         {busy ? "Refreshing fundamentals…" : "Refresh fundamentals"}
       </button>
+      {busy ? (
+        <p className="mt-2 text-sm text-[#52615b]" role="status">
+          Refreshing SEC fundamentals, {elapsedSeconds}s elapsed. This can take a
+          few minutes; SEC requests are rate-limited.
+        </p>
+      ) : null}
       {error ? <p className="mt-2 text-sm text-red-900">{error}</p> : null}
       {result ? (
         <div className="mt-2 text-sm text-[#52615b]">

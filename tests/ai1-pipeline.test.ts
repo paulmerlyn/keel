@@ -306,7 +306,7 @@ describe("eval mode writes nothing to the repo", () => {
     const filePath = await writeLocalEvalReport(
       {
         generatedAt: "2027-01-15T00:00:00.000Z",
-        model: "qwen3.5:9b",
+        model: "gemma4:12b",
         promptVersion: "ai1/v3",
         datasetId: "local-portfolio",
         totalLabeled: 1,

@@ -61,6 +61,8 @@ features yet; no real data.
 - Action queue default `sized_with_funding`; watchlist bucket-specific
   lanes; `classification.fitsPreferenceMaxPe: 25`.
 - Models: fast `qwen3.5:9b`, primary `gemma4:31b`, embedder deferred.
+  (Revised January 1, 2027: fast is `gemma4:12b`. See
+  `docs/evaluation.md` section 11.)
 - TypeScript only in Phase 1. No Python, Redis, MongoDB, or cloud
   database. No brokerage credentials. Keel never trades.
 
