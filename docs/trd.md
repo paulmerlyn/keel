@@ -90,6 +90,18 @@ found by search. Full contracts live in [ai-contracts.md](ai-contracts.md).
   on Paul's Mac (M1 Max, 32 GB), then set in configuration.
 - **A5:** The dummy demo is published as soon as practicable, once the
   Phase 1 slice and privacy guardrails pass.
+- **A6 (clarified January 1, 2027):** The fits-preference bucket is
+  predominantly high-quality AI, technology, and IT companies trading
+  below the configured trailing P/E ceiling
+  (`classification.fitsPreferenceMaxPe`, currently 25). The diversifiers
+  bucket is ballast from outside that core: individual companies in
+  other industries (for example shipping or oil and gas) plus
+  diversified ETFs (for example gold or single-country equity ETFs),
+  cash, and gold-like assets. Membership is a role judgment, not a
+  sector rule: sector is evidence, a durable non-tech compounder can
+  still be fits-preference or quality-expensive, and speculative stays
+  speculative in any sector. See [policy-spec.md](policy-spec.md)
+  Section 2.
 
 Also settled: no Redis; LM Studio is an optional learning sandbox, not part
 of Keel's runtime; Paul and Copilot implement in VS Code while Muse

@@ -2,9 +2,6 @@
 
 Plain-English definitions for finance, AI, and Keel terms. When a document uses
 one of these terms, it means what this page says. Examples use dummy data only.
-Short explanations shown by page help buttons are centralized in the
-[UI glossary module](../src/app/glossary.ts); keep those strings consistent
-with the definitions here.
 
 ## Finance terms
 
@@ -49,6 +46,13 @@ risk. Return on invested capital above cost of capital creates value.
 cash flows. Keel avoids presenting DCF as precise truth because small forecast
 changes can move the answer a lot.
 
+**Diversifiers** — The ballast bucket: holdings from outside the
+AI/tech/IT core, meant to behave differently from it. It includes
+individual companies in other industries (for example shipping or oil
+and gas), diversified ETFs (for example a gold ETF or a single-country
+equity ETF), and cash and gold-like assets. Membership is a role
+judgment; sector is evidence, not a rule.
+
 **Drawdown** — A fall from a peak value. Example: earnings down 40 percent from
 their high is a 40 percent drawdown.
 
@@ -68,6 +72,13 @@ theme tags and look-through where data allows.
 
 **FCF (free cash flow) / FCF yield** — Operating cash flow minus capex. FCF
 yield is free cash flow divided by market value.
+
+**Fits preference** — Paul's core bucket: predominantly high-quality AI,
+technology, and IT companies with durable earnings trading below the
+configured trailing P/E ceiling (currently 25, parameter
+`classification.fitsPreferenceMaxPe`). A durable company from another
+industry can belong here when held primarily for earnings quality; the
+bucket is a role judgment, not a sector rule.
 
 **Flags-only mode** — A lower-assertiveness action-queue mode, `flags_only`.
 Cards flag an issue and show evidence, but name no buy, trim, or sell amount.
@@ -281,19 +292,6 @@ else is refused.
 
 **Ballast** — The steadier part of the portfolio, such as diversifiers and cash,
 that is meant to reduce dependence on one theme.
-
-**Diversifier** — A holding whose primary role is exposure to economic drivers
-materially different from the tech, IT, and AI core. That includes individual
-stocks in defense, shipping, energy, consumer, and financials held for ballast,
-plus country, gold, and bond funds. Sector is evidence for the role, not a rule:
-a durable non-tech compounder held for earnings quality can still be
-`fits_preference` or `quality_expensive`, and a speculative holding stays
-`speculative_tail` whatever its sector.
-
-**SIC code** — The Standard Industrial Classification code the SEC assigns to
-each filer, with a plain-English description. Keel maps the code to a broad
-sector label deterministically and supplies both to AI-1 as evidence. A missing
-SIC is an explicit data gap, never a guessed sector.
 
 **Conformity engine** — The deterministic TypeScript module that computes score,
 violations, and drift from positions plus policy.
