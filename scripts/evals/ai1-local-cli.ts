@@ -1,6 +1,14 @@
 import { runLocalAi1Evaluation, writeLocalEvalReport } from "./ai1-local";
 
 /**
+ * The progress line shown while a local eval runs. A carriage return rewrites
+ * the same line, so a long run shows motion without flooding the terminal.
+ */
+export function progressLine(done: number, total: number): string {
+  return `\rClassifying ${done} of ${total}…`;
+}
+
+/**
  * Local-only AI-1 evaluation against Paul's labels.
  *
  * Usage: npm run eval:ai1-local -- --dataset <datasetId>
@@ -20,7 +28,14 @@ async function main(): Promise<void> {
     return;
   }
 
-  const report = await runLocalAi1Evaluation({ datasetId });
+  const report = await runLocalAi1Evaluation({
+    datasetId,
+    onProgress: ({ done, total }) => {
+      process.stdout.write(progressLine(done, total));
+    },
+  });
+  // End the progress line before the summary prints.
+  process.stdout.write("\n");
   const filePath = await writeLocalEvalReport(report);
   console.log(
     `AI-1 local evaluation: ${report.agreed} of ${report.evaluated} agreed ` +

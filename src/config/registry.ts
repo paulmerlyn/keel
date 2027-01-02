@@ -116,7 +116,7 @@ export const parameterRegistry: readonly RegistryParameter[] = [
   { key: "watchlist.reviewCadenceDays", type: "days", defaultValue: 7, unit: "days", allowedRange: [1, 90], description: "Watchlist review cadence.", consumers: ["watchlist"] },
 
   { key: "ai.model.primary", type: "string", defaultValue: "gemma4:31b", unit: "Ollama model", description: "Primary model.", consumers: ["ai"] },
-  { key: "ai.model.fast", type: "string", defaultValue: "qwen3.5:9b", unit: "Ollama model", description: "Fast model.", consumers: ["ai"] },
+  { key: "ai.model.fast", type: "string", defaultValue: "gemma4:12b", unit: "Ollama model", description: "Fast model.", consumers: ["ai"] },
   { key: "ai.model.embedder", type: "string", defaultValue: "TBD-by-evals-embedder", unit: "Ollama model", description: "Embedding model.", consumers: ["ai"] },
   { key: "ai.temperature.classification", type: "ratio", defaultValue: 0.2, unit: "ratio", allowedRange: [0, 1], description: "Classification sampling temperature.", consumers: ["ai"] },
   { key: "ai.temperature.explanation", type: "ratio", defaultValue: 0.3, unit: "ratio", allowedRange: [0, 1], description: "Explanation sampling temperature.", consumers: ["ai"] },

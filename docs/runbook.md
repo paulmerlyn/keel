@@ -164,8 +164,8 @@ Part A of the candidate-evaluation step is implemented. With Ollama installed
 and running locally, start one candidate at a time and run a split, for example:
 
 ```sh
-npm run eval:run -- --model qwen3.5:9b --split dev
-npm run eval:run -- --model qwen3.5:9b --split held_out
+npm run eval:run -- --model gemma4:12b --split dev
+npm run eval:run -- --model gemma4:12b --split held_out
 ```
 
 The runner calls only `http://localhost:11434`, uses synthetic AI-1/AI-2 cases

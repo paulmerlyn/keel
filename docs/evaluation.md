@@ -275,3 +275,28 @@ explanation-fidelity edge held at both sizes on dev). Primary choice is
 provisional for Phase 2: scorecard extraction is not covered by AI-1/AI-2
 suites, so re-run a bake-off with extraction cases before Phase 2 relies
 on it. Embedding model deferred to Phase 2 retrieval evaluation.
+
+## 11. Model choice revision, January 1, 2027
+
+A second local AI-1 eval ran on January 1, 2027, against Paul's own labels
+with sector evidence populated and prompt v3. Aggregate results only; no
+per-holding results are recorded here.
+
+| Model | Agreed | Rejected | Agreement |
+| --- | ---: | ---: | ---: |
+| gemma4:12b | 34/47 | 0 | 72.3% |
+| qwen3.5:9b | 28/47 | 2 | 59.6% |
+
+Per-bucket agreement was healthy for quality-expensive and speculative tail
+under both models. The two weak buckets were fits-preference, where the
+supplied trailing P/E facts were wrong before the TTM fix, and diversifiers,
+where the model had no sector evidence and a one-line definition. Both
+causes were addressed in the same step: true trailing-twelve-month fact
+computation, SIC sector evidence, and prompt v3's role-versus-sector
+guidance.
+
+**Decision (January 1, 2027): `gemma4:12b` is the permanent fast model.**
+It agreed on more holdings and rejected none, and the earlier preference for
+`qwen3.5:9b` rested on a smaller held-out suite that did not include sector
+evidence. Primary stays `gemma4:31b`. The embedder remains deferred to Phase
+2 retrieval evaluation.

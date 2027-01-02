@@ -48,7 +48,7 @@ function chatResponse(content: string): Response {
 }
 
 const OPTIONS = {
-  model: "qwen3.5:9b",
+  model: "gemma4:12b",
   fitsPreferenceMaxPe: 25,
   autoAcceptConfidence: 0.65,
   temperature: 0.2,
